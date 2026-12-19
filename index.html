@@ -1,0 +1,1651 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <title>付箋</title>
+  <meta name="claude:search" content="大きな暗いキャンバスに付箋を貼っていくメモの道具。付箋は重ならず、指で動かし、拡大と移動で見渡し、検索とダブルタップで編集する。ガラスのような濃い色の付箋に白い文字。">
+  <meta name="theme-color" content="#0c1422">
+  <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" href="icon-180.png">
+  <meta name="apple-mobile-web-app-title" content="付箋">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    :root {
+      color-scheme: dark;
+      font-family: system-ui, "Yu Gothic", Meiryo, sans-serif;
+      -webkit-text-size-adjust: 100%;
+      text-size-adjust: 100%;
+      --canvas: #0f1726;
+      --panel: #151f32;
+      --control: #202c43;
+      --line: #374b67;
+      --outline: #bcfaee;
+      --spring: cubic-bezier(.22, 1.24, .36, 1);
+      --ease: cubic-bezier(.22, .72, .27, 1);
+    }
+    html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; }
+    body { color: #fff; background: var(--canvas); }
+    button, input, textarea { font: inherit; color: inherit; }
+    button { cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+    :focus-visible { outline: 2px solid var(--outline); outline-offset: 3px; }
+
+    #board {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      overflow: clip;
+      touch-action: none;
+      overscroll-behavior: none;
+      user-select: none;
+      -webkit-user-select: none;
+      cursor: grab;
+      background:
+        radial-gradient(circle, #91afe63d 1px, transparent 1.2px) 0 0 / 22px 22px,
+        radial-gradient(ellipse at 15% 19%, #273453 0%, #111b2e 61%, #0c1422 100%);
+    }
+    #board:active { cursor: grabbing; }
+    #board:focus-visible { outline-offset: -3px; }
+    #world { position: absolute; inset: 0; transform-origin: 0 0; will-change: transform; }
+    #measure { position: absolute; inset: 0; visibility: hidden; pointer-events: none; }
+
+    .toolbar {
+      position: absolute;
+      z-index: 1;
+      top: max(14px, env(safe-area-inset-top));
+      left: max(16px, env(safe-area-inset-left));
+      right: max(16px, env(safe-area-inset-right));
+      max-width: 600px;
+      margin-inline: auto;
+      padding: 6px;
+      border: 1px solid var(--line);
+      border-radius: 22px;
+      background: #151f32f5;
+      box-shadow: 0 12px 32px #0711206e;
+    }
+    .search-field { position: relative; }
+    .lens {
+      position: absolute;
+      top: 15px;
+      left: 17px;
+      width: 14px;
+      height: 14px;
+      border: 1.5px solid currentColor;
+      border-radius: 50%;
+      pointer-events: none;
+    }
+    .lens::after {
+      content: "";
+      position: absolute;
+      width: 7px;
+      height: 1.5px;
+      background: currentColor;
+      left: 9px;
+      top: 11px;
+      transform: rotate(45deg);
+      border-radius: 2px;
+    }
+    #query, #memo-text {
+      width: 100%;
+      color: #fff;
+      background: var(--canvas);
+      border: 1px solid var(--line);
+      border-radius: 15px;
+      font-size: 16px;
+      line-height: 1.6;
+    }
+    #query { height: 46px; padding: 0 12px 0 42px; }
+    #query::placeholder { color: #fff; opacity: 1; }
+    #query:focus-visible { outline-offset: -2px; }
+    #search-panel {
+      max-height: min(46dvh, 340px);
+      overflow: auto;
+      overscroll-behavior: contain;
+      padding: 6px;
+    }
+    #results { display: grid; gap: 6px; }
+    .result {
+      width: 100%;
+      min-height: 44px;
+      max-height: 5em;
+      overflow: hidden;
+      display: block;
+      padding: 9px 11px;
+      text-align: left;
+      text-overflow: ellipsis;
+      white-space: pre;
+      background: var(--control);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      font-size: 14px;
+      line-height: 1.5;
+    }
+
+    .note {
+      --paper: #19564f;
+      --edge: #57bbad;
+      position: absolute;
+      width: max-content;
+      min-width: 84px;
+      padding: 13px 14px 13px;
+      text-align: left;
+      color: #fff;
+      border: 1px solid color-mix(in srgb, var(--edge) 55%, #182743);
+      border-radius: 18px;
+      background: linear-gradient(150deg, var(--paper), color-mix(in srgb, var(--paper) 68%, #131e36));
+      box-shadow: inset 0 1px #ffffff26, 0 6px 16px #080d1c60;
+      cursor: grab;
+      touch-action: none;
+    }
+    .note[data-color="1"] { --paper: #414677; --edge: #9d9ce7; }
+    .note[data-color="2"] { --paper: #633353; --edge: #d789b9; }
+    .note[data-color="3"] { --paper: #224e73; --edge: #84b5e7; }
+    .note-writing {
+      display: block;
+      white-space: pre;
+      tab-size: 4;
+      font-size: 14px;
+      line-height: 1.55;
+      letter-spacing: .025em;
+    }
+    .note-writing::after { content: "\200b"; }
+    .note.is-selected { outline: 2px solid var(--outline); outline-offset: 4px; }
+    .note.is-moving { cursor: grabbing; z-index: 1; will-change: transform; transition: none; }
+    .note.is-new { animation: attach 285ms var(--ease) both; }
+    @keyframes attach { from { opacity: 0; transform: scale(.91); } }
+
+    #add {
+      position: absolute;
+      z-index: 2;
+      right: max(16px, env(safe-area-inset-right));
+      bottom: max(22px, calc(env(safe-area-inset-bottom) + 8px));
+      width: 58px;
+      height: 58px;
+      border: 0;
+      border-radius: 15px;
+      display: grid;
+      place-items: center;
+      color: #281a08;
+      background: #ffd071;
+      box-shadow: 0 5px 0 #a76a27, 0 13px 25px #0a0907a0;
+    }
+    .plus { width: 22px; height: 2px; border-radius: 2px; background: currentColor; position: relative; }
+    .plus::after { content: ""; position: absolute; inset: 0; background: currentColor; border-radius: inherit; transform: rotate(90deg); }
+    #add, .plain, .save, .result { transition: transform 190ms var(--spring); }
+    #add:active { transform: translateY(3px) scale(.96); }
+    .plain:active, .save:active, .result:active { transform: scale(.96); }
+
+    .status { font-size: 13px; line-height: 1.55; margin: 8px 0 0; }
+    .status:empty { display: none; }
+    #storage-status {
+      position: absolute;
+      z-index: 1;
+      left: 16px;
+      right: 16px;
+      bottom: max(30px, env(safe-area-inset-bottom));
+      max-width: 390px;
+      margin-inline: auto;
+      padding: 8px 12px;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 15px;
+    }
+    @media (max-width: 600px) { #storage-status { right: 88px; } }
+
+    #editor {
+      width: min(calc(100% - 24px), 480px);
+      max-height: min(calc(100% - 24px), var(--dialog-height, 100dvh));
+      color: #fff;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 22px;
+      padding: 15px;
+      overflow: auto;
+      overscroll-behavior: contain;
+      box-shadow: 0 22px 60px #0007;
+      opacity: 1;
+      transform: none;
+      transition: opacity 160ms ease, transform 245ms var(--spring);
+    }
+    #editor[data-closing] {
+      opacity: 0;
+      transform: translateY(8px) scale(.97);
+      transition: opacity 160ms ease, transform 160ms var(--ease);
+    }
+    #editor::backdrop { background: #070d1bd1; opacity: 1; transition: opacity 160ms ease; }
+    #editor[data-closing]::backdrop { opacity: 0; }
+    @starting-style {
+      #editor[open] { opacity: 0; transform: translateY(11px) scale(.96); }
+      #editor[open]::backdrop { opacity: 0; }
+    }
+    #memo-text {
+      display: block;
+      height: clamp(84px, 25dvh, 220px);
+      resize: none;
+      padding: 11px 12px;
+      white-space: pre;
+      overflow: auto;
+    }
+    .actions { display: flex; justify-content: end; gap: 8px; margin-top: 12px; }
+    .plain, .save {
+      min-height: 44px;
+      padding: 0 14px;
+      border: 1px solid var(--line);
+      border-radius: 13px;
+      font-size: 14px;
+      font-weight: 700;
+      background: var(--control);
+    }
+    .save { background: #20594f; border-color: #457d71; }
+    .actions .danger { margin-right: auto; color: #ffb4b4; border-color: #7a4150; background: #3a2030; }
+    .actions .danger[data-armed] { color: #fff; background: #a43a52; border-color: #e58aa0; }
+    #toast {
+      position: absolute;
+      z-index: 3;
+      left: max(16px, env(safe-area-inset-left));
+      right: 88px;
+      bottom: max(22px, calc(env(safe-area-inset-bottom) + 8px));
+      max-width: 390px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 6px 6px 6px 14px;
+      font-size: 14px;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 15px;
+      box-shadow: 0 12px 32px #0711206e;
+    }
+    #toast[hidden] { display: none; }
+    #toast span { flex: 1; }
+    #toast button { min-height: 44px; padding: 0 14px; border: 1px solid #457d71; border-radius: 13px; background: #20594f; font-weight: 700; }
+    #sync-chip {
+      position: absolute;
+      z-index: 1;
+      left: max(16px, env(safe-area-inset-left));
+      bottom: max(4px, env(safe-area-inset-bottom));
+      min-height: 44px;
+      padding: 0 10px;
+      font-size: 12px;
+      color: #9fb2cf;
+      background: transparent;
+      border: 0;
+      border-radius: 12px;
+    }
+    #sync-chip[hidden] { display: none; }
+    #sync-chip[data-state="error"], #sync-chip[data-state="pin"] { color: #ffd071; }
+    #pin-dialog { width: min(calc(100% - 24px), 360px); color: #fff; background: var(--panel); border: 1px solid var(--line); border-radius: 22px; padding: 15px; }
+    #pin-dialog::backdrop { background: #070d1bd1; }
+    #pin-input { width: 100%; height: 46px; padding: 0 12px; font-size: 16px; color: #fff; background: var(--canvas); border: 1px solid var(--line); border-radius: 15px; }
+    @media (max-width: 600px) {
+      #editor { margin: auto auto max(12px, env(safe-area-inset-bottom), var(--keyboard-offset, 0px)); }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after, *::backdrop { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <main id="board" tabindex="0" aria-label="付箋のキャンバス">
+    <div id="world"></div>
+    <div id="measure" aria-hidden="true"></div>
+  </main>
+  <header class="toolbar">
+    <div class="search-field">
+      <span class="lens" aria-hidden="true"></span>
+      <input id="query" type="search" aria-label="付箋を検索" aria-controls="search-panel" placeholder="付箋を検索" autocomplete="off">
+    </div>
+    <div id="search-panel" hidden>
+      <p id="search-status" class="status" role="status"></p>
+      <div id="results"></div>
+    </div>
+  </header>
+  <p id="storage-status" class="status" role="status"></p>
+  <button type="button" id="add" aria-label="付箋を追加">
+    <span class="plus" aria-hidden="true"></span>
+  </button>
+  <div id="toast" role="status" hidden><span id="toast-text"></span><button type="button" id="toast-undo">元に戻す</button></div>
+  <button type="button" id="sync-chip" hidden></button>
+  <dialog id="pin-dialog" aria-label="同期の合言葉">
+    <form id="pin-form" method="dialog">
+      <input id="pin-input" type="password" autocomplete="off" aria-label="同期の合言葉" placeholder="同期の合言葉">
+      <div class="actions">
+        <button type="button" id="pin-cancel" class="plain">閉じる</button>
+        <button type="submit" class="save">保存</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog id="editor" aria-label="付箋の入力">
+    <form id="editor-form">
+      <textarea id="memo-text" aria-label="メモの内容" wrap="off" autofocus></textarea>
+      <p id="editor-error" class="status" role="alert"></p>
+      <div class="actions">
+        <button type="button" id="delete-note" class="plain danger" hidden>削除</button>
+        <button type="button" id="cancel-edit" class="plain">閉じる</button>
+        <button type="submit" class="save">保存</button>
+      </div>
+    </form>
+  </dialog>
+  <script>window.MEMO_API_URL = "https://script.google.com/macros/s/AKfycbwP6-QTP6dWb417xJU4URLPU_kIYs5gSuyZT-u9a4Raz81S4Rr0rTnyYFAPHpLCKsa4-Q/exec";</script>
+  <script data-memo-app>
+(() => {
+  'use strict';
+
+  const element = (id) => document.getElementById(id);
+  const board = element('board');
+  const world = element('world');
+  const measure = element('measure');
+  const editor = element('editor');
+  const textarea = element('memo-text');
+  const editorError = element('editor-error');
+  const storageStatus = element('storage-status');
+  const query = element('query');
+  const searchPanel = element('search-panel');
+  const results = element('results');
+  const searchStatus = element('search-status');
+  const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+  const storageKey = '8on7-memo:1';
+  // 新入口で作った付箋の由来の印（旧案の付箋とまとめない）。印の無い付箋は前の版の物
+  const madeHere = 'memo';
+  // 退避した旧3案の置き場。旧案のキーは消さない（読むだけ）。
+  const legacyThemes = ['glass', 'chalk', 'paper'];
+  const legacyKey = (theme) => '8on7-memo-preview:' + theme + ':1';
+  const legacyKeys = new Set(legacyThemes.map(legacyKey));
+  // 旧案の見本（保存時に一緒に書かれる）。書き換えていない見本は取り込まない。
+  const legacySamples = [
+    '次の配信\n最初の曲はゆっくりめ。\n入りの音を確認する。',
+    'いい音\n雨が止んだあとの道。\n靴音を録ってみたい。',
+    '明日のひとつ\n机を片づけてから、\n新しいループを作る。',
+    '思いつき\nイントロに一拍だけ\n静かなところを作る。',
+    '試してみる\nベースだけ残して\n声を重ねる。',
+    '散歩の帰り\n空が暗くなる時間を\n覚えておく。',
+  ];
+  const sampleColumns = [0, 1, 0, 1, 0, -1];
+  const sampleRows = [0, 0, 1, 1, 2, 2];
+  const isLegacySample = (note) => note.id >= 1 && note.id <= legacySamples.length
+    && legacySamples[note.id - 1] === note.text
+    && sampleColumns[note.id - 1] === note.column && sampleRows[note.id - 1] === note.row;
+  const gap = 14;
+  const separated = (start, length, otherStart, otherLength) => (
+    start + length + gap <= otherStart || otherStart + otherLength + gap <= start
+  );
+  const hasClearance = (rect, notes) => notes.every((other) => (
+    separated(rect.x, rect.width, other.x, other.width)
+    || separated(rect.y, rect.height, other.y, other.height)
+  ));
+
+  function nearestFree(rect, notes) {
+    if (hasClearance(rect, notes)) return rect;
+
+    let best;
+    let bestDistance = Infinity;
+    const columns = new Set([rect.x]);
+    for (const other of notes) {
+      columns.add(other.x - rect.width - gap);
+      columns.add(other.x + other.width + gap);
+    }
+    for (const x of columns) {
+      const dx = (x - rect.x) ** 2;
+      if (dx >= bestDistance) continue;
+      const blocked = notes
+        .filter((other) => !separated(x, rect.width, other.x, other.width))
+        .map((other) => ({ top: other.y - rect.height - gap, bottom: other.y + other.height + gap }))
+        .sort((a, b) => a.top - b.top);
+
+      let top = rect.y;
+      let bottom = rect.y;
+      for (const span of blocked) {
+        if (span.top < bottom && span.bottom > bottom) bottom = span.bottom;
+      }
+      for (const span of blocked.reverse()) {
+        if (span.top < top && span.bottom > top) top = span.top;
+      }
+      const y = rect.y - top < bottom - rect.y ? top : bottom;
+      const distance = dx + (y - rect.y) ** 2;
+      if (distance < bestDistance) {
+        bestDistance = distance;
+        best = { ...rect, x, y };
+      }
+    }
+    return best;
+  }
+
+  function buildCard(note) {
+    const card = document.createElement('button');
+    card.type = 'button';
+    card.className = 'note';
+    card.dataset.noteId = note.id;
+    card.dataset.color = (note.id - 1) % 4;
+    const writing = document.createElement('span');
+    writing.className = 'note-writing';
+    writing.textContent = note.text;
+    card.append(writing);
+    return card;
+  }
+
+  function measureNotes(notes) {
+    const fragment = document.createDocumentFragment();
+    const cards = notes.map((note) => {
+      const card = buildCard(note);
+      fragment.append(card);
+      return card;
+    });
+    measure.replaceChildren(fragment);
+    const measured = notes.map((note, index) => {
+      const { width, height } = cards[index].getBoundingClientRect();
+      return { ...note, width: Math.ceil(width), height: Math.ceil(height) };
+    });
+    measure.replaceChildren();
+    return measured;
+  }
+
+  let legacySkipped = false;
+  // 旧案の升目を新しい入口の座標に直す幅。直した座標が盤面の範囲（ブラウザーが置ける広さ）を超える旧案は取り込まない
+  const columnStep = 182;
+  const rowStep = 172;
+  const coordinateLimit = 10_000_000;
+  const onBoard = (value) => Number.isSafeInteger(value) && Math.abs(value) <= coordinateLimit;
+
+  // 旧案1つ分を読む。壊れた旧案は丸ごと飛ばし、形の合わない付箋（範囲外の座標・同じIDが2枚）は1枚ずつ飛ばす
+  // （同じ旧案の正常な付箋・ほかの旧案・新しい付箋は表示を続ける。旧案の置き場は書き換えない）。
+  const validLegacy = (note) => !!note && Number.isSafeInteger(note.id) && note.id >= 1
+    && Number.isSafeInteger(note.column) && Number.isSafeInteger(note.row)
+    && onBoard(note.column * columnStep) && onBoard(note.row * rowStep)
+    && typeof note.text === 'string';
+  function readLegacy(theme) {
+    const raw = localStorage.getItem(legacyKey(theme));
+    if (raw === null) return [];
+    let saved;
+    try {
+      saved = JSON.parse(raw);
+    } catch {
+      saved = null;
+    }
+    if (!Array.isArray(saved)) {
+      legacySkipped = true;
+      return [];
+    }
+    const counts = new Map();
+    for (const note of saved) if (validLegacy(note)) counts.set(note.id, (counts.get(note.id) ?? 0) + 1);
+    const kept = saved.filter((note) => validLegacy(note) && counts.get(note.id) === 1);
+    if (kept.length !== saved.length) legacySkipped = true;
+    return kept.filter((note) => !isLegacySample(note));
+  }
+
+  function readNotes() {
+    legacySkipped = false;
+    const raw = localStorage.getItem(storageKey);
+    const saved = raw === null ? [] : JSON.parse(raw);
+    if (!Array.isArray(saved)) throw new Error('保存の形式');
+    const ids = new Set();
+    const origins = new Map();
+    const merged = saved.map((note) => {
+      if (!note || !Number.isSafeInteger(note.id) || note.id < 1
+        || ids.has(note.id) || typeof note.text !== 'string') throw new Error('付箋の形式');
+      if (!Number.isSafeInteger(note.x) || !Number.isSafeInteger(note.y)) throw new Error('付箋の位置');
+      if (note.made !== undefined && note.made !== madeHere) throw new Error('付箋の由来の形式');
+      ids.add(note.id);
+      const stored = { id: note.id, x: note.x, y: note.y, text: note.text };
+      if (typeof note.uid === 'string' && note.uid) stored.uid = note.uid;
+      if (Number.isSafeInteger(note.at)) stored.at = note.at;
+      if (Number.isSafeInteger(note.tat)) stored.tat = note.tat;
+      if (Number.isSafeInteger(note.pat)) stored.pat = note.pat;
+      if (note.made) stored.made = note.made;
+      if (note.from !== undefined) {
+        const { from } = note;
+        const origin = from && from.theme + ':' + from.id;
+        if (!from || !legacyThemes.includes(from.theme) || !Number.isSafeInteger(from.id)
+          || typeof from.text !== 'string' || origins.has(origin)) throw new Error('取り込み元の形式');
+        stored.from = { theme: from.theme, id: from.id, text: from.text };
+        origins.set(origin, stored);
+      }
+      return stored;
+    });
+
+    // 旧案の付箋を取り込む。取り込み済みは from で見分け、新しい入口で保存した後に旧案の窓で足した付箋・追記も拾う。
+    let next = Math.max(0, ...ids) + 1;
+    const takeId = (wanted) => {
+      const id = wanted !== undefined && !ids.has(wanted) ? wanted : next;
+      ids.add(id);
+      next = Math.max(next, id + 1);
+      return id;
+    };
+    for (const theme of legacyThemes) {
+      for (const old of readLegacy(theme)) {
+        let known = origins.get(theme + ':' + old.id);
+        // 前の版が印なし・同じIDで写したのはガラス案だけ。黒板・紙片は同じID・同じ本文でも別の付箋として取り込む。
+        // 新入口で作った付箋（made の印）は旧案と同じID・同じ本文・同じ位置でもまとめない。
+        // 印の無い付箋は、前の版の写しと同じ位置（升目のまま）の時だけ写しとみなし、判別できなければ両方残す
+        const adopted = known ? -1 : merged.findIndex((note) => theme === 'glass' && !note.from && !note.made
+          && note.id === old.id && note.text === old.text
+          && note.x === old.column * columnStep && note.y === old.row * rowStep);
+        if (adopted !== -1) {
+          // 同じ本文なら取り込み済みとして印だけ付ける
+          known = { ...merged[adopted], from: { theme, id: old.id, text: old.text } };
+          merged[adopted] = known;
+          origins.set(theme + ':' + old.id, known);
+        }
+        if (!known) {
+          const from = { theme, id: old.id, text: old.text };
+          // fresh: まだ端末に保存していない取り込み（読み直すたびにIDが変わりうる。保存には書かない）
+          const note = { id: takeId(old.id), x: old.column * columnStep, y: old.row * rowStep, text: old.text, from, fresh: true };
+          origins.set(theme + ':' + old.id, note);
+          merged.push(note);
+        } else if (known.from.text !== old.text) {
+          const index = merged.indexOf(known);
+          const from = { ...known.from, text: old.text };
+          if (known.text === known.from.text) {
+            known = { ...known, text: old.text, from };
+            merged[index] = known;
+          } else {
+            // 両方で書き換えた: 新しい入口の本文は印を外してそのまま残し、旧案の本文を印つきの別の付箋にする。
+            // 旧窓の次の追記は印の移った付箋に入る（3枚目を増やさない）。
+            // 新入口の本文は保存済みのIDのまま残し（開いている付箋の保存先はこのIDで引く）、新入口の付箋の印を付ける
+            const { from: _moved, ...kept } = known;
+            merged[index] = { ...kept, made: madeHere };
+            const split = { id: takeId(), x: known.x, y: known.y, text: old.text, from, fresh: true };
+            merged.push(split);
+            known = split;
+          }
+          origins.set(theme + ':' + old.id, known);
+        }
+      }
+    }
+
+    const placed = [];
+    for (const note of measureNotes(merged)) placed.push(nearestFree(note, placed));
+    return placed;
+  }
+
+  // 端末をまたぐ同期の印。uid は付箋ごとの不変の名前、tat は本文を直した版、pat は位置を直した版、at はその新しい方。
+  // 消した付箋は tombs（uid → 消した版）に残し、ほかの端末へ「消した」を伝える（at が消した版より新しければ生き返る＝元に戻す）。
+  // 消した記録は置き場が受け取るまで端末で持ち続ける（期限は置き場が受け取った時から数え、置き場が捨てた記録は返事に無いので端末も捨てる）
+  const tombKey = storageKey + ':tomb';
+  // 消した付箋の全文の控え。置き場が受け取ったと返す（trashed）まで端末に残す（同期先の無い Artifact では新しい 20 件だけ）
+  const trashKey = storageKey + ':trash';
+  const trashKeyOf = (entry) => entry.uid + ':' + entry.deletedAt;
+  const newUid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2, 12));
+  function storedList() {
+    try {
+      const list = JSON.parse(localStorage.getItem(storageKey) || '[]');
+      return Array.isArray(list) ? list : [];
+    } catch {
+      return [];
+    }
+  }
+  function readTombs() {
+    try {
+      const tombs = JSON.parse(localStorage.getItem(tombKey) || '{}');
+      return tombs && typeof tombs === 'object' && !Array.isArray(tombs) ? tombs : {};
+    } catch {
+      return {};
+    }
+  }
+  // 変わったときだけ書く（満杯の端末に新しいキーを足さない）。書けなければ投げる
+  function saveTombs(tombs) {
+    const kept = {};
+    for (const [uid, time] of Object.entries(tombs)) if (Number.isFinite(time)) kept[uid] = time;
+    const text = JSON.stringify(kept);
+    if (text === (localStorage.getItem(tombKey) ?? '{}')) return;
+    localStorage.setItem(tombKey, text);
+  }
+  function readTrash() {
+    try {
+      const list = JSON.parse(localStorage.getItem(trashKey) || '[]');
+      return Array.isArray(list) ? list.filter((entry) => entry && typeof entry.uid === 'string' && typeof entry.text === 'string') : [];
+    } catch {
+      return [];
+    }
+  }
+  // 変わったときだけ書く。空になったらキーを外す
+  function saveTrash(list) {
+    const text = JSON.stringify(list);
+    if (text === (localStorage.getItem(trashKey) ?? '[]')) return;
+    if (list.length) localStorage.setItem(trashKey, text);
+    else localStorage.removeItem(trashKey);
+  }
+  const putBack = (key, value) => {
+    try {
+      if (value === null) localStorage.removeItem(key);
+      else localStorage.setItem(key, value);
+    } catch { /* 戻せなければそのまま */ }
+  };
+
+  // 端末の論理時計。直す・消す・戻すの版は、受け取った版（付箋の at・tat・pat と消した記録）より必ず大きくする
+  // （時計の進んだ端末から届いた版より小さい版を付けると、合わせたときにこの端末の編集・削除が負けて元に戻る）
+  function nextVersion(list, tombs) {
+    let seen = 0;
+    for (const note of list) {
+      for (const key of ['at', 'tat', 'pat']) if (Number.isSafeInteger(note?.[key])) seen = Math.max(seen, note[key]);
+    }
+    for (const time of Object.values(tombs)) if (Number.isFinite(time)) seen = Math.max(seen, time);
+    return Math.max(Date.now(), Math.floor(seen) + 1);
+  }
+
+  // remote: 同期で届いた中身をそのまま書く（版と uid を変えず、消した記録も付けない）。quiet: 書いたあとの同期を予約しない
+  function writeNotes(updated, { remote = false, quiet = false } = {}) {
+    const stored = storedList();
+    const before = new Map(stored.filter((note) => note && note.uid).map((note) => [note.uid, note]));
+    const tombs = remote ? {} : readTombs();
+    const now = remote ? 0 : nextVersion(stored, tombs);
+    // tat・pat は at と違うときだけ書く（同じなら版の無い形と同じ意味＝at を両方の版とみなす。直していない付箋の保存の形を変えない）
+    const stamp = (at, tat, pat) => ({ at, ...(Number.isSafeInteger(tat) && tat !== at && { tat }),
+      ...(Number.isSafeInteger(pat) && pat !== at && { pat }) });
+    // fresh（未保存の取り込みの印）は書かない。書いた時点で保存済みになり、IDが固定される
+    const out = updated.map(({ id, x, y, text, from, made, uid, at, tat, pat }) => {
+      const extra = { ...(from && { from }), ...(made && { made }) };
+      if (remote) {
+        return { id, x, y, text, uid, ...stamp(at, tat, pat), ...extra };
+      }
+      const key = uid || newUid();
+      const prev = before.get(key);
+      // 本文と位置は別々に版を上げる（位置だけ動かした端末が、別の端末の本文の編集を古い本文で上書きしない）
+      const nextTat = prev && prev.text === text ? (prev.tat ?? prev.at ?? now) : now;
+      const nextPat = prev && prev.x === x && prev.y === y ? (prev.pat ?? prev.at ?? now) : now;
+      return { id, x, y, text, uid: key, ...stamp(Math.max(prev?.at ?? 0, nextTat, nextPat), nextTat, nextPat), ...extra };
+    });
+    if (remote) {
+      localStorage.setItem(storageKey, JSON.stringify(out));
+    } else {
+      // 消した付箋の全文の控えと消した記録を先に書き、付箋が書けなければ両方を戻す（付箋が残っているのに「消した」を伝えない）
+      const tombsBefore = localStorage.getItem(tombKey);
+      const trashBefore = localStorage.getItem(trashKey);
+      const kept = new Set(out.map((note) => note.uid));
+      for (const uid of before.keys()) if (!kept.has(uid)) tombs[uid] = now;
+      for (const uid of kept) delete tombs[uid];
+      const keptIds = new Set(updated.filter((note) => !note.uid).map((note) => note.id));
+      const removed = stored.filter((note) => note && typeof note.text === 'string'
+        && (note.uid ? !kept.has(note.uid) : !keptIds.has(note.id)));
+      try {
+        if (removed.length) {
+          const trash = [...readTrash(), ...removed.map((note) => ({ uid: note.uid || newUid(), text: note.text,
+            x: note.x, y: note.y, at: note.at ?? now, deletedAt: now }))];
+          saveTrash(apiUrl ? trash : trash.slice(-20));
+        }
+        saveTombs(tombs);
+        localStorage.setItem(storageKey, JSON.stringify(out));
+      } catch (error) {
+        putBack(tombKey, tombsBefore);
+        putBack(trashKey, trashBefore);
+        throw error;
+      }
+    }
+    if (!quiet) scheduleSync();
+    return out;
+  }
+
+  // 開いた時・つかんだ時の付箋を保存の時に引き直す。端末に保存済みの付箋は保存したIDで引く（固定のID。
+  // 両方で書き換えて分かれた後も、元の付箋がIDを持ち続け、印は旧案側の新しいIDの付箋へ移る）。
+  // まだ保存していない旧案の取り込みは読み直しのたびにIDが変わるので、旧案名と旧IDで探す（同じIDの別の旧案の付箋に書かない）
+  const originOf = (from) => from.theme + ':' + from.id;
+  function findSame(list, note) {
+    if (!note.fresh) return list.find((item) => item.id === note.id);
+    const origin = originOf(note.from);
+    return list.find((item) => item.from && originOf(item.from) === origin);
+  }
+
+  // Web Locks の無い環境の代わりの排他。IndexedDB の書込トランザクション（同じ置き場の書込トランザクションは
+  // 窓をまたいで1つずつ走る）の中で、一覧の読込から書込までを続けて行う。期限で外れる鍵を使わないので、
+  // 前の窓が遅れても後の窓は待つ。端末の保存（localStorage）に排他用のキーを足さないので、満杯でも本文の書込だけで済む。
+  // トランザクションでは読むだけ（get）で、IndexedDB にも書き足さない。待ちの上限を超えたら投げる（入力は画面に残す）
+  const lockName = storageKey + ':lock';
+  const lockStore = 'lock';
+  const lockWaitMs = 10_000;
+  function withStoreTransaction(update) {
+    return new Promise((resolve, reject) => {
+      let started = false;
+      let settled = false;
+      let db = null;
+      let transaction = null;
+      const finish = (error, value) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        db?.close();
+        if (error) reject(error);
+        else resolve(value);
+      };
+      const timer = setTimeout(() => {
+        if (started) return;
+        try {
+          transaction?.abort();
+        } catch {
+          // 始まる前に閉じた
+        }
+        finish(new Error('別の窓が保存中'));
+      }, lockWaitMs);
+      let request;
+      try {
+        request = indexedDB.open(lockName, 1);
+      } catch (error) {
+        finish(error);
+        return;
+      }
+      request.onupgradeneeded = () => request.result.createObjectStore(lockStore);
+      request.onerror = () => finish(request.error ?? new Error('排他を開けませんでした'));
+      request.onsuccess = () => {
+        db = request.result;
+        if (settled) {
+          db.close();
+          return;
+        }
+        let result;
+        let failure = null;
+        try {
+          transaction = db.transaction(lockStore, 'readwrite');
+          transaction.objectStore(lockStore).get(lockStore).onsuccess = () => {
+            if (settled) return;
+            started = true;
+            try {
+              result = update();
+            } catch (error) {
+              failure = error;
+            }
+          };
+        } catch (error) {
+          finish(error);
+          return;
+        }
+        transaction.oncomplete = () => finish(failure, result);
+        transaction.onabort = () => finish(failure ?? transaction.error ?? new Error('排他が中断されました'));
+      };
+    });
+  }
+
+  function withNotesWrite(update) {
+    if (navigator.locks) return navigator.locks.request(storageKey, { signal: AbortSignal.timeout(3_000) }, update);
+    // IndexedDB も無い環境は窓をまたぐ排他の手段が無いので、そのまま書く
+    if (typeof indexedDB === 'undefined') return Promise.resolve().then(update);
+    return withStoreTransaction(update);
+  }
+
+  let notes = [];
+  let selectedId = null;
+  let editingId = null;
+  let editingText = null;
+  let editingNote = null;
+  let saving = false;
+  let closing = false;
+  let lastTap = null;
+  let pinch = null;
+  let refreshAfterGesture = false;
+  const pointers = new Map();
+
+  let boardWidth = board.clientWidth;
+  const home = { x: 24, y: 108, scale: 1 };
+  let camera = home;
+  let frame = 0;
+
+  function paintCamera() {
+    const { x, y, scale } = camera;
+    world.style.transform = 'translate3d(' + x + 'px, ' + y + 'px, 0) scale(' + scale + ')';
+  }
+
+  function stopFlight() {
+    cancelAnimationFrame(frame);
+    frame = 0;
+  }
+
+  const center = () => ({ x: board.clientWidth / 2, y: board.clientHeight / 2 });
+  const toWorld = (point) => ({
+    x: (point.x - camera.x) / camera.scale,
+    y: (point.y - camera.y) / camera.scale,
+  });
+  const limitZoom = (scale) => Math.max(Math.min(.16, camera.scale), Math.min(2.8, scale));
+  function placeAnchor(point, anchor, scale) {
+    camera = { x: point.x - anchor.x * scale, y: point.y - anchor.y * scale, scale };
+    paintCamera();
+  }
+
+  function flyTo(note, preferredScale) {
+    stopFlight();
+    const point = center();
+    const scale = Math.min(preferredScale,
+      Math.max(1, board.clientWidth - 40) / note.width,
+      Math.max(1, board.clientHeight - 184) / note.height);
+    const destination = {
+      x: point.x - (note.x + note.width / 2) * scale,
+      y: point.y - (note.y + note.height / 2) * scale,
+      scale,
+    };
+    if (reduceMotion.matches) {
+      camera = destination;
+      paintCamera();
+      return;
+    }
+    const origin = camera;
+    const started = performance.now();
+    function step(time) {
+      const progress = Math.min(1, (time - started) / 380);
+      const t = (1 - Math.cos(Math.PI * progress)) / 2;
+      camera = {
+        x: origin.x + (destination.x - origin.x) * t,
+        y: origin.y + (destination.y - origin.y) * t,
+        scale: origin.scale + (destination.scale - origin.scale) * t,
+      };
+      paintCamera();
+      frame = progress < 1 ? requestAnimationFrame(step) : 0;
+    }
+    frame = requestAnimationFrame(step);
+  }
+
+  const cardFor = (id) => world.querySelector('[data-note-id="' + id + '"]');
+
+  function select(id) {
+    world.querySelector('.is-selected')?.classList.remove('is-selected');
+    selectedId = id;
+    cardFor(id)?.classList.add('is-selected');
+  }
+
+  function renderNotes(enteringId = null) {
+    const fragment = document.createDocumentFragment();
+    for (const note of notes) {
+      const card = buildCard(note);
+      card.style.left = note.x + 'px';
+      card.style.top = note.y + 'px';
+      if (note.id === selectedId) card.classList.add('is-selected');
+      if (note.id === enteringId) {
+        card.classList.add('is-new');
+        card.addEventListener('animationend', () => card.classList.remove('is-new'), { once: true });
+      }
+      fragment.append(card);
+    }
+    world.replaceChildren(fragment);
+  }
+
+  function restore() {
+    try {
+      notes = readNotes();
+      storageStatus.textContent = legacySkipped ? '旧案のメモの一部を読み込めませんでした' : '';
+      renderNotes();
+      if (!searchPanel.hidden) renderResults();
+    } catch {
+      storageStatus.textContent = '端末のメモを読み込めませんでした';
+    }
+  }
+
+  function openEditor(id = null) {
+    if (editor.open || closing) return;
+    const note = notes.find((item) => item.id === id);
+    if (id !== null && !note) return;
+    stopFlight();
+    lastTap = null;
+    searchPanel.hidden = true;
+    editingId = id;
+    editingText = note?.text ?? null;
+    editingNote = note ? { id: note.id, text: note.text, from: note.from, fresh: note.fresh } : null;
+    editorError.textContent = '';
+    disarmDelete();
+    deleteButton.hidden = !note;
+    textarea.value = note?.text ?? '';
+    textarea.scrollTop = 0;
+    textarea.scrollLeft = 0;
+    editor.showModal();
+  }
+
+  async function closeEditor() {
+    disarmDelete();
+    closing = true;
+    editor.dataset.closing = '';
+    await Promise.allSettled(editor.getAnimations().map((animation) => animation.finished));
+    editor.close();
+    delete editor.dataset.closing;
+    closing = false;
+  }
+
+  function withinView(note) {
+    const left = camera.x + note.x * camera.scale;
+    const top = camera.y + note.y * camera.scale;
+    return left >= 10 && top >= 82
+      && left + note.width * camera.scale <= board.clientWidth - 10
+      && top + note.height * camera.scale <= board.clientHeight - 82;
+  }
+
+  element('add').addEventListener('click', () => openEditor());
+  element('cancel-edit').addEventListener('click', () => { if (!closing && !saving) void closeEditor(); });
+  editor.addEventListener('cancel', (event) => {
+    event.preventDefault();
+    if (!closing && !saving) void closeEditor();
+  });
+  element('editor-form').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (saving || closing || !editor.open) return;
+    const text = textarea.value;
+    if (!text.trim()) {
+      editorError.textContent = 'メモを入力してください';
+      textarea.focus();
+      return;
+    }
+    const isNew = editingId === null;
+    saving = true;
+    textarea.readOnly = true;
+    editorError.textContent = '';
+    let saved;
+    try {
+      saved = await withNotesWrite(() => {
+        const latest = readNotes();
+        const previous = isNew ? undefined : findSame(latest, editingNote);
+        if (!isNew && !previous) {
+          editorError.textContent = '元の付箋を読み込めませんでした';
+          return null;
+        }
+        if (previous && previous.text !== editingText) {
+          editorError.textContent = '別のタブで本文が更新されました。下書きをコピーしてから付箋を開き直してください。';
+          return null;
+        }
+        const id = isNew ? latest.reduce((max, note) => Math.max(max, note.id), 0) + 1 : previous.id;
+        // 新しく作る付箋には新入口の由来の印を付ける。開いた付箋は印と取り込み元をそのまま引き継ぐ
+        const [draft] = measureNotes([isNew ? { id, text, made: madeHere }
+          : { id, text, ...(previous.uid && { uid: previous.uid }), ...(previous.from && { from: previous.from }),
+            ...(previous.made && { made: previous.made }) }]);
+        const point = toWorld(center());
+        const x = previous?.x ?? Math.round(point.x - draft.width / 2);
+        const y = previous?.y ?? Math.round(point.y - draft.height / 2);
+        const placed = nearestFree({ ...draft, x, y }, latest.filter((note) => note !== previous));
+        const updated = isNew ? [...latest, placed] : latest.map((note) => note === previous ? placed : note);
+        const written = writeNotes(updated);
+        // 書いた付箋は保存済み（IDが固定）になる
+        notes = updated.map(({ fresh: _saved, ...note }, index) => ({ ...note, uid: written[index].uid, at: written[index].at }));
+        storageStatus.textContent = '';
+        return placed;
+      });
+    } catch {
+      editorError.textContent = '端末に保存できませんでした。入力はこの画面に残っています。';
+    } finally {
+      textarea.readOnly = false;
+      saving = false;
+    }
+    if (!saved) {
+      textarea.focus();
+      return;
+    }
+
+    await closeEditor();
+    const note = notes.find(({ id }) => id === saved.id);
+    selectedId = note?.id ?? null;
+    renderNotes(isNew ? selectedId : null);
+    if (note && !withinView(note)) flyTo(note, Math.max(1, camera.scale));
+  });
+
+  const searchable = (text) => text.normalize('NFKC').toLocaleLowerCase('ja');
+  function renderResults() {
+    const term = searchable(query.value.trim());
+    const matches = term ? notes.filter((note) => searchable(note.text).includes(term)) : [];
+    const fragment = document.createDocumentFragment();
+    for (const note of matches) {
+      const result = document.createElement('button');
+      result.type = 'button';
+      result.className = 'result';
+      result.textContent = note.text;
+      result.addEventListener('click', () => {
+        searchPanel.hidden = true;
+        query.blur();
+        select(note.id);
+        flyTo(note, Math.max(1.14, Math.min(1.6, camera.scale)));
+      });
+      fragment.append(result);
+    }
+    results.replaceChildren(fragment);
+    searchStatus.textContent = term && !matches.length ? '一致する付箋はありません' : '';
+    searchPanel.hidden = !term;
+  }
+
+  query.addEventListener('focus', renderResults);
+  query.addEventListener('input', renderResults);
+  query.addEventListener('keydown', (event) => {
+    if (event.isComposing || event.keyCode === 229) return;
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      searchPanel.hidden = true;
+    }
+    if (event.key === 'Enter') results.firstElementChild?.click();
+  });
+
+  const noteIdAt = (target) => Number(target.closest('[data-note-id]')?.dataset.noteId);
+  board.addEventListener('click', (event) => {
+    const id = noteIdAt(event.target);
+    if (id && event.detail === 0) openEditor(id);
+  });
+
+  function pointerPosition(event) {
+    const bounds = board.getBoundingClientRect();
+    return { x: event.clientX - bounds.left, y: event.clientY - bounds.top };
+  }
+
+  function spanBetween(a, b) {
+    return {
+      middle: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 },
+      distance: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)),
+    };
+  }
+
+  function resetPinch() {
+    const [a, b] = pointers.values();
+    if (!b) {
+      pinch = null;
+      if (a) {
+        a.drag = true;
+        a.note = null;
+        a.card = null;
+        a.slack = { x: 0, y: 0 };
+        a.hand = null;
+      }
+      return;
+    }
+    const { middle, distance } = spanBetween(a, b);
+    pinch = { anchor: toWorld(middle), distance, scale: camera.scale };
+  }
+
+  function clearDrag(pointer) {
+    pointer.dirty = false;
+    if (!pointer.card) return;
+    pointer.card.classList.remove('is-moving');
+    pointer.card.style.transform = '';
+  }
+
+  // 離した位置をその場で付箋に写す。保存（非同期）が済むまで元の位置へ一瞬戻るとカクつくため、
+  // left/top と手元の一覧を先に置き換えてから transform を外す（同じフレームなので見た目は動かない）
+  function settleDrag(pointer) {
+    if (pointer.dirty) moveNote(pointer);
+    const { card, placed, note } = pointer;
+    if (card && placed) {
+      card.style.left = placed.x + 'px';
+      card.style.top = placed.y + 'px';
+      notes = notes.map((item) => item === note ? { ...item, x: placed.x, y: placed.y } : item);
+    }
+    clearDrag(pointer);
+  }
+
+  // 付箋や盤面が付いていく指の位置。動き始めの遊び（7px）をそのまま足すと、つかんだ瞬間に 7px 跳ねる。
+  // 遊びの分を差し引き、指がさらに 40px 進むあいだに 0 へ溶かす（跳ねずに、最後は指の真下に戻る）
+  function handPosition(pointer) {
+    const { slack, start } = pointer;
+    const travel = Math.hypot(pointer.x - start.x, pointer.y - start.y);
+    const keep = Math.max(0, Math.min(1, 1 - (travel - 7) / 40));
+    return { x: pointer.x - slack.x * keep, y: pointer.y - slack.y * keep };
+  }
+
+  // 指の動きは描画 1 回にまとめて付箋へ写す（pointermove ごとに書くと 1 フレームに何度も書き換わる）
+  let moveFrame = 0;
+  function scheduleMove(pointer) {
+    pointer.dirty = true;
+    if (moveFrame) return;
+    moveFrame = requestAnimationFrame(() => {
+      moveFrame = 0;
+      for (const item of pointers.values()) if (item.dirty && item.note) moveNote(item);
+    });
+  }
+
+  board.addEventListener('pointerdown', (event) => {
+    if (event.button !== 0) return;
+    stopFlight();
+    searchPanel.hidden = true;
+    query.blur();
+    const position = pointerPosition(event);
+    const id = noteIdAt(event.target);
+    const note = notes.find((item) => item.id === id);
+    const card = note ? cardFor(id) : null;
+    card?.classList.remove('is-new');
+    pointers.set(event.pointerId, {
+      ...position, start: position, slack: { x: 0, y: 0 }, id, note, card, placed: note, drag: false, dirty: false,
+    });
+    board.setPointerCapture(event.pointerId);
+    if (pointers.size > 1) {
+      lastTap = null;
+      for (const pointer of pointers.values()) clearDrag(pointer);
+      resetPinch();
+    }
+  });
+
+  function moveAxis(rect, target, axis, others) {
+    const side = axis === 'x' ? 'width' : 'height';
+    const across = axis === 'x' ? 'y' : 'x';
+    const acrossSide = axis === 'x' ? 'height' : 'width';
+    let position = target;
+    for (const other of others) {
+      if (separated(rect[across], rect[acrossSide], other[across], other[acrossSide])) continue;
+      const low = other[axis] - rect[side] - gap;
+      const high = other[axis] + other[side] + gap;
+      if (rect[axis] <= low && position > low) position = low;
+      if (rect[axis] >= high && position < high) position = high;
+    }
+    return position;
+  }
+
+  function moveNote(pointer) {
+    pointer.dirty = false;
+    const { note, card, placed, start } = pointer;
+    const others = notes.filter((item) => item.id !== note.id);
+    const hand = handPosition(pointer);
+    const targetX = note.x + Math.round((hand.x - start.x) / camera.scale);
+    const targetY = note.y + Math.round((hand.y - start.y) / camera.scale);
+    const x = moveAxis(placed, targetX, 'x', others);
+    const y = moveAxis({ ...placed, x }, targetY, 'y', others);
+    pointer.placed = { ...placed, x, y };
+    card.classList.add('is-moving');
+    card.style.transform = 'translate3d(' + (x - note.x) + 'px, ' + (y - note.y) + 'px, 0)';
+  }
+
+  board.addEventListener('pointermove', (event) => {
+    const pointer = pointers.get(event.pointerId);
+    if (!pointer) return;
+    const previous = { x: pointer.x, y: pointer.y };
+    Object.assign(pointer, pointerPosition(event));
+    if (pinch) {
+      const [a, b] = pointers.values();
+      const { middle, distance } = spanBetween(a, b);
+      placeAnchor(middle, pinch.anchor, limitZoom(pinch.scale * distance / pinch.distance));
+      return;
+    }
+    if (!pointer.drag) {
+      const dx = pointer.x - pointer.start.x;
+      const dy = pointer.y - pointer.start.y;
+      const distance = Math.hypot(dx, dy);
+      if (distance < 7) return;
+      pointer.drag = true;
+      lastTap = null;
+      // 動き始めの遊び（7px）を差し引く（handPosition）。差し引かないと、つかんだ瞬間に付箋や盤面が 7px 跳ねる
+      pointer.slack = { x: dx * 7 / distance, y: dy * 7 / distance };
+      pointer.hand = { x: pointer.start.x, y: pointer.start.y };
+    }
+    if (pointer.note) {
+      scheduleMove(pointer);
+    } else {
+      const hand = handPosition(pointer);
+      const from = pointer.hand ?? previous;   // ピンチから 1 本指に戻ったときは遊びが無いので直前の位置から
+      camera = { ...camera, x: camera.x + hand.x - from.x, y: camera.y + hand.y - from.y };
+      pointer.hand = hand;
+      paintCamera();
+    }
+  });
+
+  async function savePosition(pointer) {
+    const { placed, note } = pointer;
+    if (placed.x === note.x && placed.y === note.y) return;
+    try {
+      await withNotesWrite(() => {
+        const latest = readNotes();
+        const current = findSame(latest, note);
+        if (current) {
+          const moved = nearestFree({ ...current, x: placed.x, y: placed.y },
+            latest.filter((item) => item !== current));
+          writeNotes(latest.map((item) => item === current ? moved : item));
+        }
+        if (pointers.size) refreshAfterGesture = true;
+        else restore();
+      });
+    } catch {
+      // 保存できなかった位置を画面に残すと、別の付箋の保存の成功で黙って元へ戻る。付箋と画面を保存の中身へ戻してから知らせる
+      if (pointers.size) refreshAfterGesture = true;
+      else restore();
+      storageStatus.textContent = '付箋の位置を保存できませんでした';
+    }
+  }
+
+  function finishPointer(event, cancelled = false) {
+    const pointer = pointers.get(event.pointerId);
+    if (!pointer) return;
+    pointers.delete(event.pointerId);
+    if (!cancelled && !pinch && pointer.drag && pointer.note) settleDrag(pointer);
+    else clearDrag(pointer);
+    if (cancelled || pinch) {
+      lastTap = null;
+      resetPinch();
+    } else if (pointer.drag) {
+      if (pointer.note) void savePosition(pointer);
+    } else {
+      const position = pointerPosition(event);
+      const time = event.timeStamp;
+      if (!pointer.id || Math.hypot(position.x - pointer.start.x, position.y - pointer.start.y) >= 7) {
+        lastTap = null;
+      } else if (lastTap?.id === pointer.id && time - lastTap.time >= 0 && time - lastTap.time <= 330
+        && Math.hypot(position.x - lastTap.x, position.y - lastTap.y) <= 24) {
+        openEditor(pointer.id);
+      } else {
+        lastTap = { ...position, id: pointer.id, time };
+      }
+    }
+    if (!pointers.size && refreshAfterGesture) {
+      refreshAfterGesture = false;
+      restore();
+    }
+  }
+
+  board.addEventListener('pointerup', (event) => finishPointer(event));
+  board.addEventListener('pointercancel', (event) => finishPointer(event, true));
+  board.addEventListener('lostpointercapture', (event) => finishPointer(event, true));
+  board.addEventListener('wheel', (event) => {
+    event.preventDefault();
+    if (pointers.size) return;
+    stopFlight();
+    lastTap = null;
+    const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? board.clientHeight : 1;
+    if (event.ctrlKey || event.metaKey) {
+      const point = pointerPosition(event);
+      placeAnchor(point, toWorld(point), limitZoom(camera.scale * Math.exp(-event.deltaY * unit * .008)));
+    } else {
+      camera = { ...camera, x: camera.x - event.deltaX * unit, y: camera.y - event.deltaY * unit };
+      paintCamera();
+    }
+  }, { passive: false });
+
+  board.addEventListener('keydown', (event) => {
+    const steps = { ArrowLeft: [60, 0], ArrowRight: [-60, 0], ArrowUp: [0, 60], ArrowDown: [0, -60] };
+    const step = steps[event.key];
+    if (!step && event.key !== '+' && event.key !== '-') return;
+    event.preventDefault();
+    stopFlight();
+    if (step) {
+      camera = { ...camera, x: camera.x + step[0], y: camera.y + step[1] };
+      paintCamera();
+    } else {
+      const point = center();
+      placeAnchor(point, toWorld(point), limitZoom(camera.scale * (event.key === '+' ? 1.25 : .8)));
+    }
+  });
+
+  window.addEventListener('storage', (event) => {
+    if (event.key !== storageKey && !legacyKeys.has(event.key) && event.key !== null) return;
+    if (pointers.size) refreshAfterGesture = true;
+    else restore();
+  });
+  window.addEventListener('resize', () => {
+    const width = board.clientWidth;
+    if (!width || width === boardWidth) return;
+    stopFlight();
+    if (camera !== home) camera = { ...camera, x: camera.x + (width - boardWidth) / 2 };
+    boardWidth = width;
+    paintCamera();
+  });
+
+  const viewport = window.visualViewport;
+  if (viewport) {
+    const fitDialog = () => {
+      const offset = Math.max(0, board.clientHeight - viewport.height - viewport.offsetTop);
+      document.body.style.setProperty('--keyboard-offset', (offset ? offset + 12 : 0) + 'px');
+      document.body.style.setProperty('--dialog-height', Math.max(1, viewport.height - 24) + 'px');
+    };
+    viewport.addEventListener('resize', fitDialog);
+    viewport.addEventListener('scroll', fitDialog);
+  }
+
+  // ---- 削除（間違えて消さない確かめ・元に戻すは 1 回） ----------------------------------
+  const deleteButton = element('delete-note');
+  const toast = element('toast');
+  const toastText = element('toast-text');
+  let armTimer = 0;
+  let undoTimer = 0;
+  let lastRemoved = null;
+  function disarmDelete() {
+    clearTimeout(armTimer);
+    delete deleteButton.dataset.armed;
+    deleteButton.textContent = '削除';
+  }
+  function hideToast() {
+    clearTimeout(undoTimer);
+    toast.hidden = true;
+    lastRemoved = null;
+  }
+  function showUndo(removed) {
+    clearTimeout(undoTimer);
+    lastRemoved = removed;
+    toastText.textContent = '付箋を削除しました';
+    toast.hidden = false;
+    undoTimer = setTimeout(hideToast, 10_000);
+  }
+  deleteButton.addEventListener('click', async () => {
+    if (saving || closing || !editor.open || editingId === null) return;
+    if (!deleteButton.hasAttribute('data-armed')) {
+      deleteButton.dataset.armed = '';
+      deleteButton.textContent = '本当に削除';
+      clearTimeout(armTimer);
+      armTimer = setTimeout(disarmDelete, 4_000);
+      return;
+    }
+    disarmDelete();
+    saving = true;
+    editorError.textContent = '';
+    let removed = null;
+    try {
+      removed = await withNotesWrite(() => {
+        const latest = readNotes();
+        const previous = findSame(latest, editingNote);
+        if (!previous) {
+          editorError.textContent = '元の付箋を読み込めませんでした';
+          return null;
+        }
+        if (previous.text !== editingText) {
+          editorError.textContent = '別のタブで本文が更新されました。開き直してから消してください。';
+          return null;
+        }
+        const updated = latest.filter((note) => note !== previous);
+        const written = writeNotes(updated);
+        notes = updated.map(({ fresh: _saved, ...note }, index) => ({ ...note, uid: written[index].uid, at: written[index].at }));
+        return previous;
+      });
+    } catch {
+      editorError.textContent = '端末から消せませんでした。付箋はそのまま残っています。';
+    } finally {
+      saving = false;
+    }
+    if (!removed) return;
+    await closeEditor();
+    selectedId = null;
+    renderNotes();
+    if (!searchPanel.hidden) renderResults();
+    showUndo(removed);
+  });
+  element('toast-undo').addEventListener('click', async () => {
+    const removed = lastRemoved;
+    if (!removed) return;
+    try {
+      await withNotesWrite(() => {
+        const latest = readNotes();
+        if (removed.uid && latest.some((note) => note.uid === removed.uid)) return;
+        const id = latest.some((note) => note.id === removed.id) ? latest.reduce((max, note) => Math.max(max, note.id), 0) + 1 : removed.id;
+        const { fresh: _fresh, ...rest } = removed;
+        const placed = nearestFree({ ...rest, id }, latest);
+        const written = writeNotes([...latest, placed]);
+        notes = [...latest, placed].map(({ fresh: _saved, ...note }, index) => ({ ...note, uid: written[index].uid, at: written[index].at }));
+      });
+      hideToast();
+      renderNotes();
+      const back = notes.find((note) => note.uid === removed.uid);
+      if (back) {
+        select(back.id);
+        if (!withinView(back)) flyTo(back, Math.max(1, camera.scale));
+      }
+    } catch {
+      toastText.textContent = '元に戻せませんでした';
+    }
+  });
+
+  // ---- 端末をまたぐ同期（置き場の Apps Script・合言葉つき）。window.MEMO_API_URL が無い（Artifact）ときは何もしない ----
+  // MERGE-BEGIN
+  // 同じ付箋（uid）は本文と位置を別々に合わせる。本文は tat（本文を直した版）、位置は pat（位置を直した版）が大きい方を採る
+  // （版の無い前の形は at を両方の版とみなす）。消した記録（tombs）は付箋の at（本文と位置の新しい方）以後なら消す（同じ版は消した方）
+  // 同じ版どうしは届いた順によらず両側で同じ方を採る（本文は文字の並びの大きい方、位置は x、次に y の大きい方）
+  function mergeMemo(a, b) {
+    const tombs = {};
+    for (const side of [a, b]) {
+      for (const uid of Object.keys(side.tombs || {})) tombs[uid] = Math.max(tombs[uid] || 0, side.tombs[uid]);
+    }
+    const version = (note, key) => (Number.isSafeInteger(note[key]) ? note[key] : note.at || 0);
+    const newer = (note, current, key, tie) => version(note, key) > version(current, key)
+      || (version(note, key) === version(current, key) && tie(note, current));
+    const byUid = new Map();
+    for (const note of [...(a.notes || []), ...(b.notes || [])]) {
+      if (!note || typeof note.uid !== 'string' || !note.uid) continue;
+      const current = byUid.get(note.uid);
+      if (!current) {
+        byUid.set(note.uid, note);
+        continue;
+      }
+      const base = (note.at || 0) > (current.at || 0) ? note : current;
+      const words = newer(note, current, 'tat', (n, c) => String(n.text) > String(c.text)) ? note : current;
+      const place = newer(note, current, 'pat', (n, c) => n.x > c.x || (n.x === c.x && n.y > c.y)) ? note : current;
+      const tat = version(words, 'tat');
+      const pat = version(place, 'pat');
+      byUid.set(note.uid, { ...base, text: words.text, x: place.x, y: place.y, tat, pat, at: Math.max(base.at || 0, tat, pat) });
+    }
+    const notes = [];
+    const dropped = [];
+    for (const note of byUid.values()) {
+      const gone = tombs[note.uid] !== undefined && tombs[note.uid] >= (note.at || 0);
+      (gone ? dropped : notes).push(note);
+    }
+    return { notes, tombs, dropped };
+  }
+  // MERGE-END
+
+  const apiUrl = window.MEMO_API_URL || '';
+  const pinKey = '8on7-memo:pin';
+  const syncChip = element('sync-chip');
+  const pinDialog = element('pin-dialog');
+  const pinInput = element('pin-input');
+  const syncLimitMs = 20_000;
+  const trashMaxChars = 20_000;   // 置き場が受け取る控え 1 件の上限（Code.gs の MAX_TEXT_CHARS）
+  let syncTimer = 0;
+  let syncing = false;
+  let syncAgain = false;
+  const getPin = () => {
+    try { return localStorage.getItem(pinKey) || ''; } catch { return ''; }
+  };
+  function setChip(state, text) {
+    syncChip.hidden = !apiUrl;
+    syncChip.dataset.state = state;
+    syncChip.textContent = text;
+  }
+  function scheduleSync(delay = 1_500) {
+    if (!apiUrl || !getPin()) return;
+    clearTimeout(syncTimer);
+    syncTimer = setTimeout(() => void syncNow(), delay);
+  }
+  async function callApi(fn, pin, payload) {
+    const controller = new AbortController();
+    const limit = setTimeout(() => controller.abort(), syncLimitMs);
+    try {
+      const response = await fetch(apiUrl, { method: 'POST', body: JSON.stringify({ fn, token: pin, payload }), signal: controller.signal });
+      if (!response.ok) throw new Error('接続できません');
+      return await response.json();
+    } finally {
+      clearTimeout(limit);
+    }
+  }
+  const validRemote = (note) => note && typeof note.uid === 'string' && note.uid && typeof note.text === 'string'
+    && Number.isSafeInteger(note.x) && Number.isSafeInteger(note.y) && Number.isSafeInteger(note.at);
+  // 届いた中身を端末へ書く。端末の id は uid で引き継ぎ、新しく届いた付箋だけ空いている id を使う
+  function applyMerged({ notes: list, tombs }) {
+    const local = storedList();
+    const mine = new Map(local.filter((note) => note.uid).map((note) => [note.uid, note]));
+    const used = new Set(local.map((note) => note.id));
+    let next = Math.max(0, ...used) + 1;
+    const out = [];
+    for (const note of list.filter(validRemote)) {
+      const known = mine.get(note.uid);
+      let id = known?.id;
+      if (id === undefined) {
+        id = Number.isSafeInteger(note.id) && note.id >= 1 && !used.has(note.id) ? note.id : next;
+        used.add(id);
+        next = Math.max(next, id + 1);
+      }
+      const made = known ? known.made : note.made === madeHere ? madeHere : undefined;
+      out.push({ id, x: note.x, y: note.y, text: note.text, uid: note.uid, at: note.at, tat: note.tat, pat: note.pat,
+        ...(known?.from && { from: known.from }), ...(made && { made }) });
+    }
+    writeNotes(out, { remote: true, quiet: true });
+    saveTombs(tombs);
+  }
+  async function syncNow() {
+    if (!apiUrl) return;
+    const pin = getPin();
+    if (!pin) {
+      setChip('pin', '合言葉を入れる');
+      return;
+    }
+    if (syncing) {
+      syncAgain = true;
+      return;
+    }
+    syncing = true;
+    setChip('busy', '同期中…');
+    try {
+      const sent = await withNotesWrite(() => {
+        if (storedList().some((note) => !note.uid)) writeNotes(readNotes(), { quiet: true });
+        const notes = storedList().filter(validRemote).map(({ id, x, y, text, uid, at, tat, pat, made }) => ({ id, x, y, text, uid, at,
+          ...(Number.isSafeInteger(tat) && { tat }), ...(Number.isSafeInteger(pat) && { pat }), ...(made && { made }) }));
+        return { notes, tombs: readTombs(), trash: readTrash() };
+      });
+      const reply = await callApi('sync', pin, sent);
+      if (reply.error === 'unauthorized') {
+        setChip('pin', '合言葉が違います');
+        return;
+      }
+      // 置き場が断った（2万字を超える付箋）。本文は端末に残し、同期済みとは出さない
+      if (reply.error === 'too_long') {
+        setChip('error', '2万字を超える付箋があり同期できません');
+        return;
+      }
+      if (reply.error || !Array.isArray(reply.notes)) throw new Error(String(reply.error || '形式'));
+      await withNotesWrite(() => {
+        const local = readTombs();
+        const remoteTombs = reply.tombs && typeof reply.tombs === 'object' && !Array.isArray(reply.tombs) ? reply.tombs : {};
+        applyMerged(mergeMemo({ notes: storedList(), tombs: local }, { notes: reply.notes, tombs: remoteTombs }));
+        // 送った消した記録は置き場が受け取った。置き場の返事に無い記録（置き場で期限が切れた）は端末も捨て、送った後に増えた記録は残す
+        const tombs = { ...remoteTombs };
+        for (const [uid, time] of Object.entries(local)) if (sent.tombs[uid] !== time) tombs[uid] = Math.max(time, tombs[uid] ?? 0);
+        saveTombs(tombs);
+        // 置き場が受け取った控えだけを端末から外す（受け取られなかった控えは次の同期で送り直す）
+        const taken = new Set(Array.isArray(reply.trashed) ? reply.trashed : []);
+        saveTrash(readTrash().filter((entry) => !taken.has(trashKeyOf(entry))));
+      });
+      if (pointers.size) refreshAfterGesture = true;
+      else restore();
+      // 送ったのに置き場が受け取らなかった控えは端末に残る。同期済みとは出さず、再送しても置けない理由（2万字超・置き場の満杯）を分けて出す
+      const sentTrash = new Set(sent.trash.map(trashKeyOf));
+      const left = readTrash().filter((entry) => sentTrash.has(trashKeyOf(entry)));
+      if (left.length) {
+        const tooLong = left.filter((entry) => entry.text.length > trashMaxChars).length;
+        const full = left.length - tooLong;
+        setChip('error', [...(tooLong ? ['2万字を超える控え ' + tooLong + ' 件は置き場に置けず'] : []),
+          ...(full ? ['控え ' + full + ' 件は置き場が満杯で'] : [])].join('、') + '端末だけに残っています');
+        return;
+      }
+      const now = new Date();
+      setChip('ok', '同期済み ' + String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0'));
+    } catch {
+      setChip('error', '同期できません（押して再試行）');
+    } finally {
+      syncing = false;
+      if (syncAgain) {
+        syncAgain = false;
+        scheduleSync(500);
+      }
+    }
+  }
+  if (apiUrl) {
+    // 設定のリンク（…/#k=合言葉）で開いたら、合言葉を端末に保存してアドレスから外す
+    const match = /(?:^#|&)k=([^&]+)/.exec(location.hash);
+    if (match) {
+      try { localStorage.setItem(pinKey, decodeURIComponent(match[1])); } catch { /* 保存できなければ手で入れる */ }
+      history.replaceState(null, '', location.pathname + location.search);
+    }
+    syncChip.addEventListener('click', () => {
+      if (!getPin() || syncChip.dataset.state === 'pin') {
+        pinInput.value = '';
+        pinDialog.showModal();
+      } else {
+        void syncNow();
+      }
+    });
+    element('pin-cancel').addEventListener('click', () => pinDialog.close());
+    element('pin-form').addEventListener('submit', (event) => {
+      event.preventDefault();
+      const value = pinInput.value.trim();
+      if (!value) return;
+      try { localStorage.setItem(pinKey, value); } catch { /* 下で同期できないと出る */ }
+      pinDialog.close();
+      void syncNow();
+    });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) scheduleSync(300); });
+    setInterval(() => { if (!document.hidden) scheduleSync(0); }, 90_000);
+    setChip(getPin() ? 'busy' : 'pin', getPin() ? '同期中…' : '合言葉を入れる');
+  }
+
+  // ---- 旧い入れ方（Artifact）の付箋を、新しいアプリへ移す（付箋の本文と位置をアドレスの #import= に載せて開く） ----
+  const newAppUrl = 'https://nanacorobi915.github.io/memo/';
+  const toBase64Url = (text) => btoa(unescape(encodeURIComponent(text))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const fromBase64Url = (text) => decodeURIComponent(escape(atob(text.replace(/-/g, '+').replace(/_/g, '/'))));
+  function offerMigration() {
+    if (apiUrl || !notes.length) return;
+    syncChip.hidden = false;
+    syncChip.dataset.state = 'pin';
+    syncChip.textContent = '新しいアプリへ移す';
+    syncChip.addEventListener('click', () => {
+      const payload = notes.map(({ x, y, text }) => ({ x, y, text }));
+      location.assign(newAppUrl + '#import=' + toBase64Url(JSON.stringify(payload)));
+    });
+  }
+  // 新しいアプリ側: 届いた付箋を足す。同じ本文の付箋が既にあれば足さない（押し直しても増えない）
+  async function importFromHash() {
+    const match = /(?:^#|&)import=([^&]+)/.exec(location.hash);
+    if (!match) return;
+    history.replaceState(null, '', location.pathname + location.search);
+    let incoming;
+    try {
+      incoming = JSON.parse(fromBase64Url(match[1]));
+    } catch {
+      storageStatus.textContent = '移す付箋を読み込めませんでした';
+      return;
+    }
+    if (!Array.isArray(incoming)) return;
+    try {
+      await withNotesWrite(() => {
+        const latest = readNotes();
+        const have = new Set(latest.map((note) => note.text));
+        const added = [];
+        for (const item of incoming) {
+          if (!item || typeof item.text !== 'string' || !item.text.trim() || have.has(item.text)) continue;
+          have.add(item.text);
+          const [draft] = measureNotes([{ id: Math.max(0, ...latest.map((n) => n.id), ...added.map((n) => n.id)) + 1, text: item.text, made: madeHere }]);
+          const x = Number.isSafeInteger(item.x) ? item.x : 0;
+          const y = Number.isSafeInteger(item.y) ? item.y : 0;
+          added.push(nearestFree({ ...draft, x, y }, [...latest, ...added]));
+        }
+        if (added.length) writeNotes([...latest, ...added]);
+      });
+      restore();
+    } catch {
+      storageStatus.textContent = '移す付箋を保存できませんでした';
+    }
+  }
+
+  restore();
+  paintCamera();
+  offerMigration();
+  if (apiUrl) void importFromHash();
+  if (apiUrl) scheduleSync(300);
+
+  // 新しい版が届くとページが読み直される。書きかけの付箋と見ていた場所を持ち越す（Artifact の claude.hot）
+  const hot = window.claude?.hot;
+  if (hot?.snapshot && hot?.ready) {
+    hot.snapshot(() => ({
+      camera: { x: camera.x, y: camera.y, scale: camera.scale },
+      // 閉じる途中（保存の直後）は持ち越さない。持ち越すと保存した付箋と書きかけで 2 枚になる。
+      // 開いたときの本文と付箋の由来も持ち越し、別の窓で本文が変わっていれば保存で警告する
+      draft: editor.open && !closing
+        ? { id: editingId, text: textarea.value, editingText, editingNote } : null,
+    }));
+    hot.ready((data) => {
+      const saved = data?.camera;
+      if (saved && [saved.x, saved.y, saved.scale].every(Number.isFinite)) {
+        camera = { x: saved.x, y: saved.y, scale: limitZoom(saved.scale) };
+        paintCamera();
+      }
+      const draft = data?.draft;
+      if (draft && typeof draft.text === 'string') {
+        if (draft.editingNote) {
+          // 開いていた付箋を由来ごと引き直す（IDだけで引くと別の付箋に書きかけが入る）
+          const current = findSame(notes, draft.editingNote);
+          if (!current) return;
+          openEditor(current.id);
+          if (!editor.open) return;
+          editingText = typeof draft.editingText === 'string' ? draft.editingText : editingText;
+          editingNote = draft.editingNote;
+        } else {
+          openEditor(null);
+          if (!editor.open) return;
+        }
+        textarea.value = draft.text;
+      }
+    });
+  }
+})();
+  </script>
+  <script>if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});</script>
+</body>
+</html>
