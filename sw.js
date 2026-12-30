@@ -1,10 +1,12 @@
 // 付箋メモの Service Worker。ネットが先・4 秒返らない/圏外なら控え（古い画面を出し続けない）。
-const cacheName = 'memo-pwa-c1ba996ce9';
+const cacheName = 'memo-pwa-7ce9b40ed2';
 const shell = ['./index.html', './manifest.json', './icon-180.png', './icon-192.png', './icon-512.png'];
 const scope = self.registration.scope;
 const page = new URL('./index.html', scope).href;
-const assets = new Set(shell.map((file) => new URL(file, scope).href));
+const assets = new Map(shell.map((file) => [new URL(file, scope).href, { saved: 0, writing: Promise.resolve() }]));
 const waitMs = 4000;
+const putWaitMs = 1000;
+let requestOrder = 0;
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(cacheName).then((cache) => cache.addAll(shell.map((file) => new Request(new URL(file, scope), { cache: 'reload' }))))
@@ -21,16 +23,36 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return;
   const url = new URL(request.url);
   const target = request.mode === 'navigate' && url.href.startsWith(scope) ? page : url.href;
-  if (!assets.has(target)) return;     // 同期の通信などは触らない
+  const asset = assets.get(target);
+  if (!asset) return;     // 同期の通信などは触らない
+  const order = ++requestOrder;
   event.respondWith((async () => {
-    const cache = await caches.open(cacheName);
+    // 控えの棚が開けない・書けない（端末の空きが無い）ときも、届いた新しい画面はそのまま出す
+    const cache = await caches.open(cacheName).catch(() => null);
     try {
       const net = await Promise.race([
         fetch(target, { cache: 'no-cache' }),
         new Promise((_, reject) => setTimeout(() => reject(new Error('遅い')), waitMs)),
       ]);
-      if (net.ok) { await cache.put(target, net.clone()); return net; }
+      if (net.ok) {
+        if (cache) {
+          // 同じ控えへの書き込みを一つずつ行い、保存済みの要求順と比べる。
+          const copy = net.clone();
+          const write = asset.writing.then(async () => {
+            if (order <= asset.saved) return;
+            await cache.put(target, copy);
+            asset.saved = order;
+          });
+          asset.writing = write.catch(() => {});
+          // 書き込みが終わらない端末でも、届いた画面は 1 秒で返す（書き込みは裏で続ける）
+          event.waitUntil?.(asset.writing);
+          let timer;
+          await Promise.race([asset.writing, new Promise((done) => { timer = setTimeout(done, putWaitMs); })]);
+          clearTimeout(timer);
+        }
+        return net;
+      }
     } catch { /* 控えへ */ }
-    return (await cache.match(target)) || Response.error();
+    return (await cache?.match(target).catch(() => undefined)) || Response.error();
   })());
 });

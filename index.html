@@ -19,19 +19,54 @@
       font-family: system-ui, "Yu Gothic", Meiryo, sans-serif;
       -webkit-text-size-adjust: 100%;
       text-size-adjust: 100%;
-      --canvas: #0f1726;
-      --panel: #151f32;
-      --control: #202c43;
-      --line: #374b67;
-      --outline: #bcfaee;
+      --canvas: #101522;
+      --outline: #ffdd98;
+      --radius: 15px;
       --spring: cubic-bezier(.22, 1.24, .36, 1);
-      --ease: cubic-bezier(.22, .72, .27, 1);
+      --settle: 180ms;
+      --tap: 46px;
+      --mint: #204f46; --mint-edge: #51998b; --mint-base: #102c26;
+      --berry: #66304c; --berry-edge: #bb6e94; --berry-base: #391a2b;
+      --violet: #46386e; --violet-edge: #8a76ba; --violet-base: #2b2048;
+      --blue: #2c4977; --blue-edge: #648cc5; --blue-base: #1a2b49;
+      --teal: #265267; --teal-edge: #5b9bb0; --teal-base: #15313e;
+      --amber: #67412a; --amber-edge: #b58253; --amber-base: #3e2617;
+      --rim: #667696;
+      --face: #34435e;
+      --base: #202b40;
+      --depth: 4px;
     }
     html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; }
     body { color: #fff; background: var(--canvas); }
+    [hidden] { display: none !important; }
     button, input, textarea { font: inherit; color: inherit; }
+    button, input { min-inline-size: var(--tap); min-block-size: var(--tap); }
     button { cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
     :focus-visible { outline: 2px solid var(--outline); outline-offset: 3px; }
+    .icon {
+      display: block;
+      width: 22px;
+      height: 22px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    /* プラスボタンと同じ、光が上に当たる厚みのある面。 */
+    .plate, .note, .result, #query, #memo-text {
+      border: 1px solid var(--rim);
+      border-radius: var(--radius);
+      background: linear-gradient(158deg, var(--face), color-mix(in srgb, var(--face) 76%, var(--base)));
+      box-shadow: inset 0 1px #ffffff29, 0 var(--depth) 0 var(--base), 0 10px 18px #07081080;
+    }
+    button.plate, .note.is-pressed, .note.is-releasing, .result {
+      transition: transform var(--settle) var(--spring);
+    }
+    button.plate:active:not(:disabled), .result:active, .note.is-pressed {
+      transform: translateY(3px) scale(.97);
+    }
 
     #board {
       position: absolute;
@@ -43,9 +78,22 @@
       user-select: none;
       -webkit-user-select: none;
       cursor: grab;
+    }
+    #board-background {
+      --tile: 768px;
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: calc(100% * var(--coverage, 1) + var(--tile) + 1px);
+      height: calc(100% * var(--coverage, 1) + var(--tile) + 1px);
+      pointer-events: none;
+      transform-origin: 0 0;
+      will-change: transform;
       background:
-        radial-gradient(circle, #91afe63d 1px, transparent 1.2px) 0 0 / 22px 22px,
-        radial-gradient(ellipse at 15% 19%, #273453 0%, #111b2e 61%, #0c1422 100%);
+        radial-gradient(circle, #9aa5d227 1px, transparent 1.35px) -24px -108px / 24px 24px,
+        radial-gradient(ellipse closest-side, #252640, #25264080 45%, transparent) -352px -384px / var(--tile) var(--tile),
+        radial-gradient(ellipse closest-side, #161e30, #161e3070 65%, transparent) -240px -272px / var(--tile) var(--tile)
+        var(--canvas);
     }
     #board:active { cursor: grabbing; }
     #board:focus-visible { outline-offset: -3px; }
@@ -60,56 +108,41 @@
       right: max(16px, env(safe-area-inset-right));
       max-width: 600px;
       margin-inline: auto;
-      padding: 6px;
-      border: 1px solid var(--line);
-      border-radius: 22px;
-      background: #151f32f5;
-      box-shadow: 0 12px 32px #0711206e;
     }
     .search-field { position: relative; }
     .lens {
       position: absolute;
-      top: 15px;
-      left: 17px;
-      width: 14px;
-      height: 14px;
-      border: 1.5px solid currentColor;
-      border-radius: 50%;
+      top: 14px;
+      left: 14px;
+      color: #ffdd98;
       pointer-events: none;
     }
-    .lens::after {
-      content: "";
-      position: absolute;
-      width: 7px;
-      height: 1.5px;
-      background: currentColor;
-      left: 9px;
-      top: 11px;
-      transform: rotate(45deg);
-      border-radius: 2px;
-    }
     #query, #memo-text {
+      --rim: #596986;
+      --face: #222c43;
+      --base: #111725;
       width: 100%;
-      color: #fff;
-      background: var(--canvas);
-      border: 1px solid var(--line);
-      border-radius: 15px;
+      background-clip: padding-box;
       font-size: 16px;
-      line-height: 1.6;
+      line-height: 1.65;
     }
-    #query { height: 46px; padding: 0 12px 0 42px; }
-    #query::placeholder { color: #fff; opacity: 1; }
-    #query:focus-visible { outline-offset: -2px; }
+    #query { height: 50px; padding: 0 50px 0 46px; }
+    #query::-webkit-search-cancel-button { appearance: none; }
+    #query::placeholder { color: #fff; opacity: .92; }
+    #query:focus-visible { outline-offset: -3px; }
+    #clear-query { position: absolute; top: 0; right: 0; display: grid; place-items: center; }
+    .search-field:has(#query:placeholder-shown) #clear-query { display: none; }
     #search-panel {
       max-height: min(46dvh, 340px);
       overflow: auto;
       overscroll-behavior: contain;
-      padding: 6px;
+      margin-top: 10px;
+      padding: 8px 10px 14px;
     }
-    #results { display: grid; gap: 6px; }
+    #search-panel .status { margin: 0 0 5px; }
+    #results { display: grid; gap: 9px; }
     .result {
       width: 100%;
-      min-height: 44px;
       max-height: 5em;
       overflow: hidden;
       display: block;
@@ -117,105 +150,126 @@
       text-align: left;
       text-overflow: ellipsis;
       white-space: pre;
-      background: var(--control);
-      border: 1px solid var(--line);
-      border-radius: 12px;
       font-size: 14px;
-      line-height: 1.5;
+      line-height: 1.55;
     }
 
+    [data-color="0"] { --face: var(--mint); --rim: var(--mint-edge); --base: var(--mint-base); }
+    [data-color="1"] { --face: var(--violet); --rim: var(--violet-edge); --base: var(--violet-base); }
+    [data-color="2"] { --face: var(--berry); --rim: var(--berry-edge); --base: var(--berry-base); }
+    [data-color="3"] { --face: var(--blue); --rim: var(--blue-edge); --base: var(--blue-base); }
+    [data-color="4"] { --face: var(--teal); --rim: var(--teal-edge); --base: var(--teal-base); }
+    [data-color="5"] { --face: var(--amber); --rim: var(--amber-edge); --base: var(--amber-base); }
     .note {
-      --paper: #19564f;
-      --edge: #57bbad;
       position: absolute;
       width: max-content;
       min-width: 84px;
-      padding: 13px 14px 13px;
+      padding: 13px 14px;
       text-align: left;
-      color: #fff;
-      border: 1px solid color-mix(in srgb, var(--edge) 55%, #182743);
-      border-radius: 18px;
-      background: linear-gradient(150deg, var(--paper), color-mix(in srgb, var(--paper) 68%, #131e36));
-      box-shadow: inset 0 1px #ffffff26, 0 6px 16px #080d1c60;
       cursor: grab;
       touch-action: none;
     }
-    .note[data-color="1"] { --paper: #414677; --edge: #9d9ce7; }
-    .note[data-color="2"] { --paper: #633353; --edge: #d789b9; }
-    .note[data-color="3"] { --paper: #224e73; --edge: #84b5e7; }
     .note-writing {
       display: block;
       white-space: pre;
       tab-size: 4;
-      font-size: 14px;
-      line-height: 1.55;
+      font-size: 15px;
+      line-height: 1.65;
       letter-spacing: .025em;
     }
     .note-writing::after { content: "\200b"; }
-    .note.is-selected { outline: 2px solid var(--outline); outline-offset: 4px; }
+    .note.is-selected { outline: 2px solid var(--outline); outline-offset: 3px; }
     .note.is-moving { cursor: grabbing; z-index: 1; will-change: transform; transition: none; }
-    .note.is-new { animation: attach 285ms var(--ease) both; }
+    .note.is-new { animation: attach var(--settle) ease-out both; }
     @keyframes attach { from { opacity: 0; transform: scale(.91); } }
 
     #add {
+      --face: #ffd071;
+      --rim: #ffe1a0;
+      --base: #a76a27;
+      --depth: 5px;
       position: absolute;
       z-index: 2;
       right: max(16px, env(safe-area-inset-right));
       bottom: max(22px, calc(env(safe-area-inset-bottom) + 8px));
       width: 58px;
       height: 58px;
-      border: 0;
-      border-radius: 15px;
       display: grid;
       place-items: center;
       color: #281a08;
-      background: #ffd071;
-      box-shadow: 0 5px 0 #a76a27, 0 13px 25px #0a0907a0;
     }
-    .plus { width: 22px; height: 2px; border-radius: 2px; background: currentColor; position: relative; }
-    .plus::after { content: ""; position: absolute; inset: 0; background: currentColor; border-radius: inherit; transform: rotate(90deg); }
-    #add, .plain, .save, .result { transition: transform 190ms var(--spring); }
-    #add:active { transform: translateY(3px) scale(.96); }
-    .plain:active, .save:active, .result:active { transform: scale(.96); }
+    #add .icon { width: 25px; height: 25px; }
+
+    .board-hint {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: min(260px, calc(100% - 36px));
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      text-align: center;
+      font-size: 15px;
+      line-height: 1.6;
+      color: #f7ebff;
+    }
+    .loading-mark {
+      --face: var(--violet);
+      --rim: var(--violet-edge);
+      --base: var(--violet-base);
+      display: grid;
+      place-items: center;
+      width: 52px;
+      height: 46px;
+      margin: 0 auto 12px;
+    }
+    .empty-art { display: block; width: 102px; margin: 0 auto 12px; overflow: visible; }
 
     .status { font-size: 13px; line-height: 1.55; margin: 8px 0 0; }
     .status:empty { display: none; }
-    #storage-status {
+    #notices {
       position: absolute;
-      z-index: 1;
-      left: 16px;
-      right: 16px;
-      bottom: max(30px, env(safe-area-inset-bottom));
+      z-index: 3;
+      left: max(16px, env(safe-area-inset-left));
+      right: max(88px, calc(env(safe-area-inset-right) + 72px));
+      bottom: max(22px, calc(env(safe-area-inset-bottom) + 8px));
       max-width: 390px;
-      margin-inline: auto;
-      padding: 8px 12px;
-      background: var(--panel);
-      border: 1px solid var(--line);
-      border-radius: 15px;
+      display: grid;
+      gap: 10px;
+      justify-items: start;
+      pointer-events: none;
     }
-    @media (max-width: 600px) { #storage-status { right: 88px; } }
-
+    #notices > * { max-width: 100%; pointer-events: auto; }
+    #storage-status { padding: 9px 12px; }
+    #storage-message { margin-top: 0; }
+    #legacy-trash-open { margin-top: 6px; }
+    #legacy-trash,
+    #reconnect,
+    #phone-setup,
     #editor {
+      --face: #282e47;
+      --base: #191d31;
       width: min(calc(100% - 24px), 480px);
       max-height: min(calc(100% - 24px), var(--dialog-height, 100dvh));
       color: #fff;
-      background: var(--panel);
-      border: 1px solid var(--line);
-      border-radius: 22px;
-      padding: 15px;
+      padding: 14px;
       overflow: auto;
       overscroll-behavior: contain;
-      box-shadow: 0 22px 60px #0007;
+    }
+    #legacy-trash-list { padding-inline-start: 20px; }
+    #legacy-trash-list pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+    #editor {
       opacity: 1;
       transform: none;
-      transition: opacity 160ms ease, transform 245ms var(--spring);
+      transition: opacity 160ms ease, transform var(--settle) var(--spring);
     }
     #editor[data-closing] {
       opacity: 0;
       transform: translateY(8px) scale(.97);
-      transition: opacity 160ms ease, transform 160ms var(--ease);
+      transition: opacity 160ms ease, transform 160ms ease;
     }
-    #editor::backdrop { background: #070d1bd1; opacity: 1; transition: opacity 160ms ease; }
+    dialog::backdrop { background: #070d1bd1; }
+    #editor::backdrop { opacity: 1; transition: opacity 160ms ease; }
     #editor[data-closing]::backdrop { opacity: 0; }
     @starting-style {
       #editor[open] { opacity: 0; transform: translateY(11px) scale(.96); }
@@ -229,57 +283,33 @@
       white-space: pre;
       overflow: auto;
     }
-    .actions { display: flex; justify-content: end; gap: 8px; margin-top: 12px; }
-    .plain, .save {
-      min-height: 44px;
-      padding: 0 14px;
-      border: 1px solid var(--line);
-      border-radius: 13px;
-      font-size: 14px;
-      font-weight: 700;
-      background: var(--control);
-    }
-    .save { background: #20594f; border-color: #457d71; }
-    .actions .danger { margin-right: auto; color: #ffb4b4; border-color: #7a4150; background: #3a2030; }
-    .actions .danger[data-armed] { color: #fff; background: #a43a52; border-color: #e58aa0; }
+    #palette { display: flex; flex-wrap: wrap; gap: 8px; margin: 13px 0; }
+    .swatch { display: grid; place-items: center; padding: 0; }
+    .swatch .icon { visibility: hidden; }
+    .swatch[aria-pressed="true"] { outline: 2px solid var(--outline); outline-offset: 1px; }
+    .swatch[aria-pressed="true"] .icon { visibility: visible; }
+    .actions { display: flex; flex-wrap: wrap; justify-content: end; gap: 8px; margin-top: 12px; }
+    .plain, .save { padding: 0 13px; font-size: 14px; font-weight: 700; }
+    .save { --face: var(--mint); --rim: var(--mint-edge); --base: var(--mint-base); }
+    .actions .danger { margin-right: auto; --face: var(--berry); --rim: var(--berry-edge); --base: var(--berry-base); }
+    .actions .danger[data-armed] { --face: #8d3654; --rim: #ea8cab; }
     #toast {
-      position: absolute;
-      z-index: 3;
-      left: max(16px, env(safe-area-inset-left));
-      right: 88px;
-      bottom: max(22px, calc(env(safe-area-inset-bottom) + 8px));
-      max-width: 390px;
       display: flex;
       align-items: center;
-      gap: 10px;
-      padding: 6px 6px 6px 14px;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 6px 6px 12px;
       font-size: 14px;
-      background: var(--panel);
-      border: 1px solid var(--line);
-      border-radius: 15px;
-      box-shadow: 0 12px 32px #0711206e;
     }
-    #toast[hidden] { display: none; }
-    #toast span { flex: 1; }
-    #toast button { min-height: 44px; padding: 0 14px; border: 1px solid #457d71; border-radius: 13px; background: #20594f; font-weight: 700; }
-    #sync-chip {
-      position: absolute;
-      z-index: 1;
-      left: max(16px, env(safe-area-inset-left));
-      bottom: max(4px, env(safe-area-inset-bottom));
-      min-height: 44px;
-      padding: 0 10px;
-      font-size: 12px;
-      color: #9fb2cf;
-      background: transparent;
-      border: 0;
-      border-radius: 12px;
+    #toast-undo { white-space: nowrap; }
+    #sync-chip, #connect-phone {
+      padding: 5px 12px;
+      font-size: 13px;
+      text-align: left;
     }
-    #sync-chip[hidden] { display: none; }
-    #sync-chip[data-state="error"], #sync-chip[data-state="pin"] { color: #ffd071; }
-    #pin-dialog { width: min(calc(100% - 24px), 360px); color: #fff; background: var(--panel); border: 1px solid var(--line); border-radius: 22px; padding: 15px; }
-    #pin-dialog::backdrop { background: #070d1bd1; }
-    #pin-input { width: 100%; height: 46px; padding: 0 12px; font-size: 16px; color: #fff; background: var(--canvas); border: 1px solid var(--line); border-radius: 15px; }
+    #sync-chip[data-state="error"], #sync-chip[data-state="pin"] { --rim: #b58253; }
+    #sync-chip:disabled { opacity: 1; cursor: default; }
+    #setup-qr { display: block; width: min(100%, 246px); height: auto; margin: 12px auto; image-rendering: pixelated; }
     @media (max-width: 600px) {
       #editor { margin: auto auto max(12px, env(safe-area-inset-bottom), var(--keyboard-offset, 0px)); }
     }
@@ -290,58 +320,261 @@
 </head>
 <body>
   <main id="board" tabindex="0" aria-label="付箋のキャンバス">
+    <div id="board-background" aria-hidden="true"></div>
     <div id="world"></div>
     <div id="measure" aria-hidden="true"></div>
+    <div id="loading" class="board-hint" role="status">
+      <span class="loading-mark plate"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h2m5 0h2m5 0h2"/></svg></span>
+      付箋を読み込み中
+    </div>
+    <div id="empty-board" class="board-hint" hidden>
+      <svg class="empty-art" viewBox="0 0 100 82" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <rect x="15" y="13" width="50" height="51" rx="12" fill="#20182f" stroke="#20182f" transform="rotate(-12 40 39)"/>
+        <rect x="15" y="9" width="50" height="51" rx="12" fill="#46386e" stroke="#8a76ba" transform="rotate(-12 40 39)"/>
+        <rect x="34" y="26" width="49" height="49" rx="12" fill="#102c26" stroke="#102c26" transform="rotate(10 59 49)"/>
+        <rect x="34" y="22" width="49" height="49" rx="12" fill="#204f46" stroke="#51998b" transform="rotate(10 59 49)"/>
+        <path d="M48 45h21m-10.5-10.5v21M78 9l4-5m7 12 5-2M12 67l-5 3" stroke="#ffdd98"/>
+      </svg>
+      右下の＋で、最初の付箋を書けます。
+    </div>
   </main>
   <header class="toolbar">
     <div class="search-field">
-      <span class="lens" aria-hidden="true"></span>
+      <svg class="icon lens" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 4.5 4.5"/></svg>
       <input id="query" type="search" aria-label="付箋を検索" aria-controls="search-panel" placeholder="付箋を検索" autocomplete="off">
+      <button type="button" id="clear-query" class="plate" aria-label="検索を消す"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10m0-10L7 17"/></svg></button>
     </div>
-    <div id="search-panel" hidden>
+    <div id="search-panel" class="plate" hidden>
       <p id="search-status" class="status" role="status"></p>
       <div id="results"></div>
     </div>
   </header>
-  <p id="storage-status" class="status" role="status"></p>
-  <button type="button" id="add" aria-label="付箋を追加">
-    <span class="plus" aria-hidden="true"></span>
-  </button>
-  <div id="toast" role="status" hidden><span id="toast-text"></span><button type="button" id="toast-undo">元に戻す</button></div>
-  <button type="button" id="sync-chip" hidden></button>
-  <dialog id="pin-dialog" aria-label="同期の合言葉">
-    <form id="pin-form" method="dialog">
-      <input id="pin-input" type="password" autocomplete="off" aria-label="同期の合言葉" placeholder="同期の合言葉">
-      <div class="actions">
-        <button type="button" id="pin-cancel" class="plain">閉じる</button>
-        <button type="submit" class="save">保存</button>
-      </div>
+  <div id="notices">
+    <div id="storage-status" class="plate" hidden>
+      <p id="storage-message" class="status" role="status"></p>
+      <button type="button" id="legacy-trash-open" class="plate plain" hidden>ごみ箱</button>
+    </div>
+    <button type="button" id="sync-chip" class="plate" hidden></button>
+    <button type="button" id="connect-phone" class="plate" aria-haspopup="dialog" hidden>スマホにつなぐ</button>
+    <div id="toast" class="plate" role="status" hidden><span id="toast-text"></span><button type="button" id="toast-undo" class="plate save">元に戻す</button></div>
+  </div>
+  <dialog id="legacy-trash" class="plate" aria-label="旧案のごみ箱">
+    <ul id="legacy-trash-list"></ul>
+    <p id="legacy-trash-error" class="status" role="alert"></p>
+    <form method="dialog"><button type="submit" class="plate plain">閉じる</button></form>
+  </dialog>
+  <dialog id="reconnect" class="plate" aria-label="付箋をつなぎ直す">
+    <p id="reconnect-error" class="status" role="status"></p>
+    <p>接続済みのPCで付箋を開き、「スマホにつなぐ」から「QRを表示」を押します。</p>
+    <p>スマホのカメラで2分以内にQRを読み取り、出てきたリンクを開いてください。</p>
+    <form method="dialog"><button type="submit" class="plate plain">閉じる</button></form>
+  </dialog>
+  <dialog id="phone-setup" class="plate" aria-label="スマホにつなぐ">
+    <p>スマホのカメラで2分以内にQRを読み取り、出てきたリンクを開いてください。QRは1回使うと無効になります。</p>
+    <canvas id="setup-qr" role="img" aria-label="スマホをつなぐQR" hidden></canvas>
+    <p id="qr-state" class="status" role="status"></p>
+    <form method="dialog" class="actions">
+      <button type="submit" class="plate plain">閉じる</button>
+      <button type="button" id="issue-qr" class="plate save">QRを表示</button>
     </form>
   </dialog>
-  <dialog id="editor" aria-label="付箋の入力">
+  <button type="button" id="add" class="plate" aria-label="付箋を追加">
+    <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18M12 3v18"/></svg>
+  </button>
+  <dialog id="editor" class="plate" aria-label="付箋の入力">
     <form id="editor-form">
       <textarea id="memo-text" aria-label="メモの内容" wrap="off" autofocus></textarea>
+      <div id="palette" role="group" aria-label="付箋の色"></div>
       <p id="editor-error" class="status" role="alert"></p>
+      <p id="draft-warning" class="status" role="alert"></p>
       <div class="actions">
-        <button type="button" id="delete-note" class="plain danger" hidden>削除</button>
-        <button type="button" id="cancel-edit" class="plain">閉じる</button>
-        <button type="submit" class="save">保存</button>
+        <button type="button" id="delete-note" class="plate plain danger" hidden>削除</button>
+        <button type="button" id="cancel-edit" class="plate plain">閉じる</button>
+        <button type="submit" id="save-note" class="plate save">保存</button>
       </div>
     </form>
   </dialog>
+  <template id="check-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 12 4 4 8-8"/></svg></template>
   <script>window.MEMO_API_URL = "https://script.google.com/macros/s/AKfycbwP6-QTP6dWb417xJU4URLPU_kIYs5gSuyZT-u9a4Raz81S4Rr0rTnyYFAPHpLCKsa4-Q/exec";</script>
+  <script data-memo-pair>
+function setupQr(text) {
+  const data = new TextEncoder().encode(text);
+  const capacity = 80;
+  if (data.length > capacity - 2) throw new Error('QRに載せるURLが長すぎます');
+  const bits = [];
+  const append = (value, width) => {
+    for (let i = width - 1; i >= 0; i -= 1) bits.push((value >>> i) & 1);
+  };
+  append(4, 4);
+  append(data.length, 8);
+  for (const byte of data) append(byte, 8);
+  append(0, 4);
+  const words = [];
+  for (let i = 0; i < bits.length; i += 8) {
+    words.push(bits.slice(i, i + 8).reduce((value, bit) => (value << 1) | bit, 0));
+  }
+  for (let i = 0; words.length < capacity; i += 1) words.push(i % 2 ? 0x11 : 0xec);
+
+  const multiply = (value, factor) => {
+    let product = 0;
+    while (factor) {
+      if (factor & 1) product ^= value;
+      value = (value << 1) ^ (value & 0x80 ? 0x11d : 0);
+      factor >>>= 1;
+    }
+    return product;
+  };
+  const parityLength = 20;
+  let generator = [1];
+  for (let i = 0, root = 1; i < parityLength; i += 1, root = multiply(root, 2)) {
+    const coefficients = new Array(generator.length + 1).fill(0);
+    for (const [j, value] of generator.entries()) {
+      coefficients[j] ^= value;
+      coefficients[j + 1] ^= multiply(value, root);
+    }
+    generator = coefficients;
+  }
+  const remainder = [...words, ...new Array(parityLength).fill(0)];
+  for (let i = 0; i < words.length; i += 1) {
+    const lead = remainder[i];
+    for (const [j, coefficient] of generator.entries()) remainder[i + j] ^= multiply(coefficient, lead);
+  }
+  words.push(...remainder.slice(capacity));
+
+  const size = 33;
+  const modules = Array.from({ length: size }, () => new Array(size).fill(null));
+  const put = (x, y, dark) => { modules[y][x] = dark; };
+  for (let i = 0; i < size; i += 1) {
+    put(6, i, i % 2 === 0);
+    put(i, 6, i % 2 === 0);
+  }
+  function square(cx, cy, radius, dark) {
+    for (let dy = -radius; dy <= radius; dy += 1) {
+      for (let dx = -radius; dx <= radius; dx += 1) {
+        const x = cx + dx;
+        const y = cy + dy;
+        if (x >= 0 && y >= 0 && x < size && y < size) put(x, y, dark(Math.max(Math.abs(dx), Math.abs(dy))));
+      }
+    }
+  }
+  for (const [x, y] of [[3, 3], [size - 4, 3], [3, size - 4]]) square(x, y, 4, (distance) => distance !== 2 && distance !== 4);
+  square(26, 26, 2, (distance) => distance !== 1);
+
+  const format = (i) => ((0x77c4 >>> i) & 1) === 1; // 誤り訂正L・マスク0の形式情報
+  for (let i = 0; i < 6; i += 1) put(8, i, format(i));
+  put(8, 7, format(6));
+  put(8, 8, format(7));
+  put(7, 8, format(8));
+  for (let i = 9; i < 15; i += 1) put(14 - i, 8, format(i));
+  for (let i = 0; i < 8; i += 1) put(size - 1 - i, 8, format(i));
+  for (let i = 8; i < 15; i += 1) put(8, size - 15 + i, format(i));
+  put(8, size - 8, true);
+
+  let index = 0;
+  for (let right = size - 1; right >= 1; right -= 2) {
+    if (right === 6) right = 5;
+    for (let row = 0; row < size; row += 1) {
+      const y = ((right + 1) & 2) === 0 ? size - 1 - row : row;
+      for (const x of [right, right - 1]) {
+        if (modules[y][x] !== null) continue;
+        const bit = ((words[index >>> 3] ?? 0) >>> (7 - (index & 7))) & 1;
+        put(x, y, Boolean(bit ^ ((x + y) % 2 === 0)));
+        index += 1;
+      }
+    }
+  }
+  return modules;
+}
+function bindSetupQr({ issue, canvas, state, appUrl, getPin, callApi }) {
+  const hex = (bytes) => Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
+  const ttl = 120_000;
+  let expiry;
+  let generation = 0;
+  function clearQr() {
+    generation++;
+    clearTimeout(expiry);
+    canvas.hidden = true;
+    canvas.width = 0;
+    state.textContent = '';
+    issue.disabled = false;
+  }
+  issue.addEventListener('click', async () => {
+    clearQr();
+    const attempt = generation;
+    const pin = getPin();
+    if (!pin) return;
+    issue.disabled = true;
+    state.textContent = 'QRを用意しています…';
+    const started = performance.now();
+    try {
+      const key = crypto.getRandomValues(new Uint8Array(16));
+      const iv = crypto.getRandomValues(new Uint8Array(12));
+      // 置き場には暗号化した接続情報だけを一時保管し、復号鍵はQRでスマホへ渡す。
+      const aes = await crypto.subtle.importKey('raw', key, 'AES-GCM', false, ['encrypt']);
+      const sealed = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, aes, new TextEncoder().encode(pin)));
+      const id = hex(new Uint8Array(await crypto.subtle.digest('SHA-256', key)));
+      if (attempt !== generation) return;
+      const reply = await callApi('issuePair', pin, { id, sealed: btoa(String.fromCharCode(...iv, ...sealed)) });
+      if (attempt !== generation) return;
+      if (reply.ok !== true || getPin() !== pin) throw new Error('QRを発行できませんでした');
+      const remaining = ttl - (performance.now() - started);
+      const expire = () => {
+        clearQr();
+        state.textContent = 'QRの期限が切れました。「QRを表示」を押すと新しいQRが出ます。';
+      };
+      if (remaining <= 0) {
+        expire();
+        return;
+      }
+      const app = new URL(appUrl);
+      app.hash = 'pair=' + hex(key);
+      const rows = setupQr(app.href);
+      canvas.width = canvas.height = rows.length + 8;
+      const context = canvas.getContext('2d');
+      context.fillStyle = '#fff';
+      context.fillRect(0, 0, canvas.width, canvas.height);
+      context.fillStyle = '#000';
+      rows.forEach((row, y) => row.forEach((dark, x) => { if (dark) context.fillRect(x + 4, y + 4, 1, 1); }));
+      canvas.hidden = false;
+      state.textContent = 'スマホのカメラでQRを読み取ってください。';
+      expiry = setTimeout(expire, remaining);
+    } catch {
+      if (attempt === generation) state.textContent = 'QRを表示できませんでした。接続を確かめて、もう一度押してください。';
+    } finally {
+      if (attempt === generation) issue.disabled = false;
+    }
+  });
+  return clearQr;
+}
+  </script>
   <script data-memo-app>
 (() => {
   'use strict';
 
   const element = (id) => document.getElementById(id);
   const board = element('board');
+  const background = element('board-background');
+  const tileSize = parseFloat(getComputedStyle(background).getPropertyValue('--tile'));
   const world = element('world');
+  const emptyBoard = element('empty-board');
   const measure = element('measure');
   const editor = element('editor');
   const textarea = element('memo-text');
   const editorError = element('editor-error');
-  const storageStatus = element('storage-status');
+  const draftWarning = element('draft-warning');
+  const storageStatus = element('storage-message');
+  function showStorageStatus(message) {
+    storageStatus.textContent = message;
+    element('storage-status').hidden = !message;
+  }
+  // 旧案の取り込みで伝えておくこと（ごみ箱の枚数・読めなかった分）。保存できたら、前の失敗の知らせをこれに戻す
+  function legacyStatus() {
+    const done = readLegacyDone();
+    const count = done?.trash?.length ?? 0;
+    return [count ? '旧案の付箋' + count + '枚をごみ箱に入れました。元に戻せます。' : '',
+      done?.skipped ? '旧案のメモの一部を読み込めませんでした' : '',
+      legacyPending ? '旧案の付箋をまだ引き継げていません。端末に空きができると引き継ぎます。' : ''].filter(Boolean).join(' ');
+  }
   const query = element('query');
   const searchPanel = element('search-panel');
   const results = element('results');
@@ -349,12 +582,32 @@
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
   const storageKey = '8on7-memo:1';
+  const colorNames = ['深緑', 'すみれ', '木いちご', '群青', '青緑', '琥珀'];
+  // 色はこの端末の見た目の設定。付箋の保存形式や同期データに含めない。
+  const colorKey = (uid) => storageKey + ':color:' + uid;
+  function colorOf(note) {
+    if (note?.uid) {
+      try {
+        const saved = localStorage.getItem(colorKey(note.uid));
+        if (saved !== null && /^[0-5]$/.test(saved)) return Number(saved);
+      } catch { /* 既定の色を使う */ }
+    }
+    return ((note?.id ?? 1) - 1) % colorNames.length;
+  }
+  function saveColor(uid, color) {
+    if (color === null) return true;
+    try { localStorage.setItem(colorKey(uid), String(color)); return true; }
+    catch { return false; }
+  }
   // 新入口で作った付箋の由来の印（旧案の付箋とまとめない）。印の無い付箋は前の版の物
   const madeHere = 'memo';
   // 退避した旧3案の置き場。旧案のキーは消さない（読むだけ）。
   const legacyThemes = ['glass', 'chalk', 'paper'];
   const legacyKey = (theme) => '8on7-memo-preview:' + theme + ':1';
-  const legacyKeys = new Set(legacyThemes.map(legacyKey));
+  // 取り込み元の印: own＝この端末の旧案、dev＝ほかの端末の旧案（unknown はどの端末か分からない）。どちらも無いのは前の版の記録
+  const validFrom = (from) => from && legacyThemes.includes(from.theme)
+    && Number.isSafeInteger(from.id) && typeof from.text === 'string'
+    && (from.dev === undefined || (typeof from.dev === 'string' && from.dev.length > 0 && from.dev.length <= 80));
   // 旧案の見本（保存時に一緒に書かれる）。書き換えていない見本は取り込まない。
   const legacySamples = [
     '次の配信\n最初の曲はゆっくりめ。\n入りの音を確認する。',
@@ -419,7 +672,7 @@
     card.type = 'button';
     card.className = 'note';
     card.dataset.noteId = note.id;
-    card.dataset.color = (note.id - 1) % 4;
+    card.dataset.color = colorOf(note);
     const writing = document.createElement('span');
     writing.className = 'note-writing';
     writing.textContent = note.text;
@@ -444,6 +697,7 @@
   }
 
   let legacySkipped = false;
+  let legacyPending = false;   // 旧案の付箋があるのに、端末に書けず取り込めていない
   // 旧案の升目を新しい入口の座標に直す幅。直した座標が盤面の範囲（ブラウザーが置ける広さ）を超える旧案は取り込まない
   const columnStep = 182;
   const rowStep = 172;
@@ -477,85 +731,9 @@
   }
 
   function readNotes() {
-    legacySkipped = false;
-    const raw = localStorage.getItem(storageKey);
-    const saved = raw === null ? [] : JSON.parse(raw);
-    if (!Array.isArray(saved)) throw new Error('保存の形式');
-    const ids = new Set();
-    const origins = new Map();
-    const merged = saved.map((note) => {
-      if (!note || !Number.isSafeInteger(note.id) || note.id < 1
-        || ids.has(note.id) || typeof note.text !== 'string') throw new Error('付箋の形式');
-      if (!Number.isSafeInteger(note.x) || !Number.isSafeInteger(note.y)) throw new Error('付箋の位置');
-      if (note.made !== undefined && note.made !== madeHere) throw new Error('付箋の由来の形式');
-      ids.add(note.id);
-      const stored = { id: note.id, x: note.x, y: note.y, text: note.text };
-      if (typeof note.uid === 'string' && note.uid) stored.uid = note.uid;
-      if (Number.isSafeInteger(note.at)) stored.at = note.at;
-      if (Number.isSafeInteger(note.tat)) stored.tat = note.tat;
-      if (Number.isSafeInteger(note.pat)) stored.pat = note.pat;
-      if (note.made) stored.made = note.made;
-      if (note.from !== undefined) {
-        const { from } = note;
-        const origin = from && from.theme + ':' + from.id;
-        if (!from || !legacyThemes.includes(from.theme) || !Number.isSafeInteger(from.id)
-          || typeof from.text !== 'string' || origins.has(origin)) throw new Error('取り込み元の形式');
-        stored.from = { theme: from.theme, id: from.id, text: from.text };
-        origins.set(origin, stored);
-      }
-      return stored;
-    });
-
-    // 旧案の付箋を取り込む。取り込み済みは from で見分け、新しい入口で保存した後に旧案の窓で足した付箋・追記も拾う。
-    let next = Math.max(0, ...ids) + 1;
-    const takeId = (wanted) => {
-      const id = wanted !== undefined && !ids.has(wanted) ? wanted : next;
-      ids.add(id);
-      next = Math.max(next, id + 1);
-      return id;
-    };
-    for (const theme of legacyThemes) {
-      for (const old of readLegacy(theme)) {
-        let known = origins.get(theme + ':' + old.id);
-        // 前の版が印なし・同じIDで写したのはガラス案だけ。黒板・紙片は同じID・同じ本文でも別の付箋として取り込む。
-        // 新入口で作った付箋（made の印）は旧案と同じID・同じ本文・同じ位置でもまとめない。
-        // 印の無い付箋は、前の版の写しと同じ位置（升目のまま）の時だけ写しとみなし、判別できなければ両方残す
-        const adopted = known ? -1 : merged.findIndex((note) => theme === 'glass' && !note.from && !note.made
-          && note.id === old.id && note.text === old.text
-          && note.x === old.column * columnStep && note.y === old.row * rowStep);
-        if (adopted !== -1) {
-          // 同じ本文なら取り込み済みとして印だけ付ける
-          known = { ...merged[adopted], from: { theme, id: old.id, text: old.text } };
-          merged[adopted] = known;
-          origins.set(theme + ':' + old.id, known);
-        }
-        if (!known) {
-          const from = { theme, id: old.id, text: old.text };
-          // fresh: まだ端末に保存していない取り込み（読み直すたびにIDが変わりうる。保存には書かない）
-          const note = { id: takeId(old.id), x: old.column * columnStep, y: old.row * rowStep, text: old.text, from, fresh: true };
-          origins.set(theme + ':' + old.id, note);
-          merged.push(note);
-        } else if (known.from.text !== old.text) {
-          const index = merged.indexOf(known);
-          const from = { ...known.from, text: old.text };
-          if (known.text === known.from.text) {
-            known = { ...known, text: old.text, from };
-            merged[index] = known;
-          } else {
-            // 両方で書き換えた: 新しい入口の本文は印を外してそのまま残し、旧案の本文を印つきの別の付箋にする。
-            // 旧窓の次の追記は印の移った付箋に入る（3枚目を増やさない）。
-            // 新入口の本文は保存済みのIDのまま残し（開いている付箋の保存先はこのIDで引く）、新入口の付箋の印を付ける
-            const { from: _moved, ...kept } = known;
-            merged[index] = { ...kept, made: madeHere };
-            const split = { id: takeId(), x: known.x, y: known.y, text: old.text, from, fresh: true };
-            merged.push(split);
-            known = split;
-          }
-          origins.set(theme + ':' + old.id, known);
-        }
-      }
-    }
-
+    const saved = readStoredNotes();
+    const tombs = readTombs();
+    const merged = saved.map(withStoredUid).filter((note) => !isStoredDeleted(note, tombs));
     const placed = [];
     for (const note of measureNotes(merged)) placed.push(nearestFree(note, placed));
     return placed;
@@ -565,10 +743,27 @@
   // 消した付箋は tombs（uid → 消した版）に残し、ほかの端末へ「消した」を伝える（at が消した版より新しければ生き返る＝元に戻す）。
   // 消した記録は置き場が受け取るまで端末で持ち続ける（期限は置き場が受け取った時から数え、置き場が捨てた記録は返事に無いので端末も捨てる）
   const tombKey = storageKey + ':tomb';
+  const sourceDeleteKey = storageKey + ':source-deletes';
+  const legacyDoneKey = storageKey + ':legacy-done';
+  const legacySeen = 1;   // 削除のキーの版のうち「引き継ぎが済んだだけ」の印（消した時は今の時刻）
+  const sourceDeletePrefix = 'legacy-source-';
   // 消した付箋の全文の控え。置き場が受け取ったと返す（trashed）まで端末に残す（同期先の無い Artifact では新しい 20 件だけ）
   const trashKey = storageKey + ':trash';
   const trashKeyOf = (entry) => entry.uid + ':' + entry.deletedAt;
+  // 旧案の置き場は端末ごとに別なので、取り込み元は端末の印と組で見分ける。この端末の取り込み元は own を付けて保存し、
+  // 送るときだけ端末の印（dev）に替える。印は要るときに 1 回だけ作る
+  const deviceKey = storageKey + ':device';
+  const deviceId = () => localStorage.getItem(deviceKey) ?? '';
+  function keepDeviceId() {
+    if (!deviceId()) localStorage.setItem(deviceKey, newUid());
+    return deviceId();
+  }
   const newUid = () => (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2, 12));
+  // 保存済みの旧形式と控えは、位置や本文を編集する前の中身から同じ uid を引く。
+  const legacyUid = ({ id, x, y, text }) => 'legacy-' + conflictUid({ uid: JSON.stringify([id, x, y]), text }, 0);
+  const withStoredUid = (note) => (typeof note.uid === 'string' && note.uid ? note
+    : { ...note, uid: legacyUid(note), at: Number.isSafeInteger(note.at) ? note.at : 0 });
+  const isStoredDeleted = (note, tombs) => tombs[note.uid] >= (note.at || 0);
   function storedList() {
     try {
       const list = JSON.parse(localStorage.getItem(storageKey) || '[]');
@@ -577,22 +772,142 @@
       return [];
     }
   }
-  function readTombs() {
+  function readTimes(key) {
     try {
-      const tombs = JSON.parse(localStorage.getItem(tombKey) || '{}');
+      const tombs = JSON.parse(localStorage.getItem(key) || '{}');
       return tombs && typeof tombs === 'object' && !Array.isArray(tombs) ? tombs : {};
     } catch {
       return {};
     }
   }
+  const readTombs = () => Object.fromEntries(Object.entries(readTimes(tombKey)).filter(([uid]) => isUidTomb(uid)));
   // 変わったときだけ書く（満杯の端末に新しいキーを足さない）。書けなければ投げる
-  function saveTombs(tombs) {
+  function saveTimes(key, tombs) {
     const kept = {};
     for (const [uid, time] of Object.entries(tombs)) if (Number.isFinite(time)) kept[uid] = time;
-    const text = JSON.stringify(kept);
-    if (text === (localStorage.getItem(tombKey) ?? '{}')) return;
-    localStorage.setItem(tombKey, text);
+    saveRecords(key, kept);
   }
+  function saveRecords(key, records) {
+    const text = JSON.stringify(records);
+    if (text === (localStorage.getItem(key) ?? '{}')) return;
+    localStorage.setItem(key, text);
+  }
+  const saveTombs = (tombs) => saveTimes(tombKey, tombs);
+
+  function readStoredNotes() {
+    const saved = JSON.parse(localStorage.getItem(storageKey) ?? '[]');
+    if (!Array.isArray(saved)) throw new Error('保存の形式');
+    const ids = new Set();
+    for (const note of saved) {
+      if (!note || !Number.isSafeInteger(note.id) || note.id < 1 || ids.has(note.id)
+        || typeof note.text !== 'string') throw new Error('付箋の形式');
+      if (!Number.isSafeInteger(note.x) || !Number.isSafeInteger(note.y)) throw new Error('付箋の位置');
+      if (note.made !== undefined && note.made !== madeHere) throw new Error('付箋の由来の形式');
+      if (note.from !== undefined && !validFrom(note.from)) throw new Error('取り込み元の形式');
+      ids.add(note.id);
+    }
+    return saved;
+  }
+
+  // 壊れていて読めない印は、無いものとして扱う（盤面の表示も保存も止めない。次の保存で取り込みを見直して書き直す）
+  function readLegacyDone() {
+    try {
+      const done = JSON.parse(localStorage.getItem(legacyDoneKey) ?? 'null');
+      return done && Array.isArray(done.trash)
+        ? { ...done, trash: done.trash.filter((entry) => typeof entry?.uid === 'string' && typeof entry.text === 'string') } : null;
+    } catch {
+      return null;
+    }
+  }
+  // 前の版のタブが「この端末の旧案」と見分けられる削除のキー
+  const legacySourceKey = ({ theme, id, text }) => sourceDeletePrefix + conflictUid({ uid: deviceId() + ':' + theme + ':' + id, text }, 0);
+  const isUidTomb = (uid) => !uid.startsWith(sourceDeletePrefix) && !uid.startsWith('received:' + sourceDeletePrefix);
+  function legacyUidTombs(records) {
+    const out = {};
+    for (const record of Object.values(records ?? {})) {
+      if (typeof record?.uid === 'string' && isUidTomb(record.uid) && Number.isSafeInteger(record.at)) {
+        out[record.uid] = Math.max(out[record.uid] ?? 0, record.at);
+      }
+    }
+    return out;
+  }
+
+  // 旧形式の記録は移行の1回だけ参照する。出所が曖昧な削除キーは、現役の付箋には適用しない。
+  function migrateLegacy(evidence) {
+    if (readLegacyDone()) return false;
+    const saved = readStoredNotes();
+    const { tombs, deletes, hadState, priorNotes } = evidence;
+    const uidTombs = mergeMemo({ tombs: legacyUidTombs(deletes) }, { tombs: readTombs() }).tombs;
+    legacySkipped = false;
+    const trash = [];
+    const imported = [];
+    const sources = [];
+    const existing = [...saved, ...priorNotes];
+    const usedIds = new Set(saved.map((note) => note.id));
+    let next = Math.max(0, ...usedIds) + 1;
+    for (const theme of legacyThemes) {
+      const originals = readLegacy(theme).map(({ id, column, row, text }) => ({ id, x: column * columnStep, y: row * rowStep, text }));
+      sources.push(...originals.map(({ id, text }) => ({ theme, id, text })));
+      const fromTheme = existing.filter((note) => note?.from?.theme === theme);
+      const accounted = (old) => {
+        const sameCopy = fromTheme.some(({ from }) => from.id === old.id && from.text === old.text)
+          || (theme === 'glass' && existing.some((note) => note && !note.from && !note.made
+            && note.id === old.id && note.x === old.x && note.y === old.y && note.text === old.text));
+        if (sameCopy || uidTombs[legacyUid(old)] !== undefined) return true;
+        const oldKey = (head) => sourceDeletePrefix + conflictUid({ uid: head + theme + ':' + old.id, text: old.text }, 0);
+        const bare = oldKey('');
+        const scoped = oldKey(deviceId() + ':');
+        if ([bare, scoped, 'received:' + bare, 'received:' + scoped].some((key) => tombs[key] > legacySeen || deletes[key] > legacySeen)) return true;
+        return Object.values(deletes).some((record) => {
+          const from = record?.from;
+          return from?.theme === theme && from.id === old.id && from.dev === deviceId()
+            && (!from.fingerprint || from.fingerprint === conflictUid({ uid: '', text: old.text }, 0));
+        });
+      };
+      const pending = hadState ? originals.filter((old) => !accounted(old)) : originals;
+      // 前から使っている端末では、行き先を確かめられない付箋を盤面に戻さず（消した物かもしれない）、ごみ箱に入れて知らせる
+      if (hadState) {
+        trash.push(...pending.map(({ x, y, text }) => ({ x, y, text, uid: newUid() })));
+        continue;
+      }
+      for (const old of pending) {
+        const id = usedIds.has(old.id) ? next : old.id;
+        usedIds.add(id);
+        next = Math.max(next, id + 1);
+        imported.push({ ...old, id, uid: newUid(), at: Date.now(), from: { theme, id: old.id, text: old.text, own: true } });
+      }
+    }
+    const placed = [];
+    for (const note of measureNotes(imported)) {
+      const { width, height, ...stored } = nearestFree(note, placed);
+      placed.push({ ...stored, width, height });
+    }
+    const added = placed.map(({ width, height, ...note }) => note);
+    // 開いたままの前の版のタブは、削除のキーがある旧案を取り込まない。引き継ぎの済んだ旧案の全部へ付けて、消した・戻した付箋を二重に取り込ませない。
+    // 版の無い保存済みの付箋は、そのキーより新しい版にする（前の版のタブが「消した」と読まないように）
+    const seen = readTimes(sourceDeleteKey);
+    const seenBefore = localStorage.getItem(sourceDeleteKey);
+    const versioned = saved.map((note) => (sources.length && note.from && !(note.at > legacySeen) ? { ...note, at: legacySeen + 1 } : note));
+    const marker = { skipped: legacySkipped, trash };
+    legacyPending = false;
+    try {
+      if (sources.length) {
+        keepDeviceId();
+        for (const source of sources) seen[legacySourceKey(source)] ??= legacySeen;
+        localStorage.setItem(sourceDeleteKey, JSON.stringify(seen));
+      }
+      saveMergedRecords(uidTombs, () => {
+        if (added.length || versioned.some((note, index) => note !== saved[index])) localStorage.setItem(storageKey, JSON.stringify([...versioned, ...added]));
+      }, marker);
+      return true;
+    } catch {
+      putBack(sourceDeleteKey, seenBefore);
+      // 満杯の端末でも、いまの付箋の保存と削除は止めない。印が無いままなので、次に開いた時か保存の時にもう一度取り込む
+      legacyPending = added.length > 0 || trash.length > 0;
+      return false;
+    }
+  }
+
   function readTrash() {
     try {
       const list = JSON.parse(localStorage.getItem(trashKey) || '[]');
@@ -622,54 +937,65 @@
     for (const note of list) {
       for (const key of ['at', 'tat', 'pat']) if (Number.isSafeInteger(note?.[key])) seen = Math.max(seen, note[key]);
     }
-    for (const time of Object.values(tombs)) if (Number.isFinite(time)) seen = Math.max(seen, time);
+    for (const record of Object.values(tombs)) {
+      const time = typeof record === 'number' ? record : record.at;
+      if (Number.isFinite(time)) seen = Math.max(seen, time);
+    }
     return Math.max(Date.now(), Math.floor(seen) + 1);
   }
 
   // remote: 同期で届いた中身をそのまま書く（版と uid を変えず、消した記録も付けない）。quiet: 書いたあとの同期を予約しない
-  function writeNotes(updated, { remote = false, quiet = false } = {}) {
-    const stored = storedList();
-    const before = new Map(stored.filter((note) => note && note.uid).map((note) => [note.uid, note]));
+  function writeNotes(updated, { remote = false, quiet = false, positioned, legacyDone } = {}) {
+    const stored = storedList().filter((note) => note && typeof note.text === 'string').map(withStoredUid);
     const tombs = remote ? {} : readTombs();
+    const before = new Map(stored.filter((note) => !isStoredDeleted(note, tombs)).map((note) => [note.uid, note]));
     const now = remote ? 0 : nextVersion(stored, tombs);
     // tat・pat は at と違うときだけ書く（同じなら版の無い形と同じ意味＝at を両方の版とみなす。直していない付箋の保存の形を変えない）
     const stamp = (at, tat, pat) => ({ at, ...(Number.isSafeInteger(tat) && tat !== at && { tat }),
       ...(Number.isSafeInteger(pat) && pat !== at && { pat }) });
-    // fresh（未保存の取り込みの印）は書かない。書いた時点で保存済みになり、IDが固定される
-    const out = updated.map(({ id, x, y, text, from, made, uid, at, tat, pat }) => {
+    const out = updated.map((note) => {
+      const { id, x, y, text, from, made, uid, at, tat, pat } = note;
       const extra = { ...(from && { from }), ...(made && { made }) };
       if (remote) {
         return { id, x, y, text, uid, ...stamp(at, tat, pat), ...extra };
       }
       const key = uid || newUid();
       const prev = before.get(key);
+      // 一覧を読むと表示上の重なりを解く。位置の保存は、配置した付箋と初めて保存する付箋に限る。
+      const place = prev && note !== positioned ? prev : note;
       // 本文と位置は別々に版を上げる（位置だけ動かした端末が、別の端末の本文の編集を古い本文で上書きしない）
       const nextTat = prev && prev.text === text ? (prev.tat ?? prev.at ?? now) : now;
-      const nextPat = prev && prev.x === x && prev.y === y ? (prev.pat ?? prev.at ?? now) : now;
-      return { id, x, y, text, uid: key, ...stamp(Math.max(prev?.at ?? 0, nextTat, nextPat), nextTat, nextPat), ...extra };
+      const nextPat = prev && prev.x === place.x && prev.y === place.y ? (prev.pat ?? prev.at ?? now) : now;
+      return { id, x: place.x, y: place.y, text, uid: key, ...stamp(Math.max(prev?.at ?? 0, nextTat, nextPat), nextTat, nextPat), ...extra };
     });
     if (remote) {
       localStorage.setItem(storageKey, JSON.stringify(out));
     } else {
       // 消した付箋の全文の控えと消した記録を先に書き、付箋が書けなければ両方を戻す（付箋が残っているのに「消した」を伝えない）
-      const tombsBefore = localStorage.getItem(tombKey);
       const trashBefore = localStorage.getItem(trashKey);
       const kept = new Set(out.map((note) => note.uid));
       for (const uid of before.keys()) if (!kept.has(uid)) tombs[uid] = now;
       for (const uid of kept) delete tombs[uid];
-      const keptIds = new Set(updated.filter((note) => !note.uid).map((note) => note.id));
-      const removed = stored.filter((note) => note && typeof note.text === 'string'
-        && (note.uid ? !kept.has(note.uid) : !keptIds.has(note.id)));
+      const removed = [...before.values()].filter((note) => !kept.has(note.uid));
       try {
         if (removed.length) {
-          const trash = [...readTrash(), ...removed.map((note) => ({ uid: note.uid || newUid(), text: note.text,
-            x: note.x, y: note.y, at: note.at ?? now, deletedAt: now }))];
+          const trash = [...readTrash(), ...removed.map((note) => ({ uid: note.uid, text: note.text,
+            x: note.x, y: note.y, at: note.at ?? now, deletedAt: now, ...(note.from && { from: wireFrom(note.from) }) }))];
           saveTrash(apiUrl ? trash : trash.slice(-20));
         }
-        saveTombs(tombs);
-        localStorage.setItem(storageKey, JSON.stringify(out));
+        const deletes = readTimes(sourceDeleteKey);
+        const deletesBefore = localStorage.getItem(sourceDeleteKey);
+        const fromHere = removed.filter((note) => note.from?.own);
+        saveMergedRecords(tombs, () => {
+          localStorage.setItem(storageKey, JSON.stringify(out));
+          // 開いたままの前の版のタブが、消した付箋を旧案から取り込み直さないようにする。書けなくても削除は止めない
+          if (fromHere.length) try {
+            keepDeviceId();
+            for (const note of fromHere) deletes[legacySourceKey(note.from)] = now;
+            localStorage.setItem(sourceDeleteKey, JSON.stringify(deletes));
+          } catch { putBack(sourceDeleteKey, deletesBefore); }
+        }, legacyDone);
       } catch (error) {
-        putBack(tombKey, tombsBefore);
         putBack(trashKey, trashBefore);
         throw error;
       }
@@ -678,89 +1004,187 @@
     return out;
   }
 
-  // 開いた時・つかんだ時の付箋を保存の時に引き直す。端末に保存済みの付箋は保存したIDで引く（固定のID。
-  // 両方で書き換えて分かれた後も、元の付箋がIDを持ち続け、印は旧案側の新しいIDの付箋へ移る）。
-  // まだ保存していない旧案の取り込みは読み直しのたびにIDが変わるので、旧案名と旧IDで探す（同じIDの別の旧案の付箋に書かない）
-  const originOf = (from) => from.theme + ':' + from.id;
-  function findSame(list, note) {
-    if (!note.fresh) return list.find((item) => item.id === note.id);
-    const origin = originOf(note.from);
-    return list.find((item) => item.from && originOf(item.from) === origin);
+  // 開いた時・つかんだ時の付箋を、保存時の一覧からUIDで引き直す。
+  const findSame = (list, note) => list.find((item) => note.uid ? item.uid === note.uid : item.id === note.id);
+
+  const writeLockUnavailable = new Error('この環境では付箋を保存できません。');
+  const notesStore = 'snapshot';
+  const notesStoreLimit = 1_000;
+
+  function openNotesStore() {
+    return new Promise((resolve) => {
+      const request = indexedDB.open(storageKey + ':writes', 1);
+      let unavailable = false;
+      const fallback = () => { unavailable = true; clearTimeout(timer); resolve(null); };
+      const timer = setTimeout(fallback, notesStoreLimit);
+      request.onupgradeneeded = () => request.result.createObjectStore(notesStore);
+      request.onerror = fallback;
+      request.onblocked = fallback;
+      request.onsuccess = () => {
+        clearTimeout(timer);
+        if (unavailable) request.result.close();
+        else resolve(request.result);
+      };
+    }).catch(() => null);
   }
 
-  // Web Locks の無い環境の代わりの排他。IndexedDB の書込トランザクション（同じ置き場の書込トランザクションは
-  // 窓をまたいで1つずつ走る）の中で、一覧の読込から書込までを続けて行う。期限で外れる鍵を使わないので、
-  // 前の窓が遅れても後の窓は待つ。端末の保存（localStorage）に排他用のキーを足さないので、満杯でも本文の書込だけで済む。
-  // トランザクションでは読むだけ（get）で、IndexedDB にも書き足さない。待ちの上限を超えたら投げる（入力は画面に残す）
-  const lockName = storageKey + ':lock';
-  const lockStore = 'lock';
-  const lockWaitMs = 10_000;
-  function withStoreTransaction(update) {
-    return new Promise((resolve, reject) => {
-      let started = false;
-      let settled = false;
-      let db = null;
-      let transaction = null;
-      const finish = (error, value) => {
-        if (settled) return;
-        settled = true;
-        clearTimeout(timer);
-        db?.close();
-        if (error) reject(error);
-        else resolve(value);
-      };
-      const timer = setTimeout(() => {
-        if (started) return;
-        try {
-          transaction?.abort();
-        } catch {
-          // 始まる前に閉じた
+  function reconcileNotes(backup) {
+    // 形の違う控えは、無いものとして扱う（保存を止めない。次の保存で正しい形に書き直す）
+    if (!Array.isArray(backup?.notes) || !backup.tombs || typeof backup.tombs !== 'object') return false;
+    const before = localStorage.getItem(storageKey);
+    const local = { notes: JSON.parse(before ?? '[]'), tombs: readTombs() };
+    if (!Array.isArray(local.notes)) throw new Error('保存の形式');
+    const marker = readLegacyDone();
+    const recovered = !marker && backup.legacyDone;
+    const backupTombs = mergeMemo({ tombs: backup.tombs }, { tombs: legacyUidTombs(backup.sourceDeletes) }).tombs;
+    for (const uid of Object.keys(backupTombs)) if (!isUidTomb(uid)) delete backupTombs[uid];
+    if (!recovered && JSON.stringify(local.notes) === JSON.stringify(backup.notes)
+      && JSON.stringify(local.tombs) === JSON.stringify(backupTombs)
+      && local.notes.every((note) => note.uid && !isStoredDeleted(note, local.tombs)
+        && (note.from || !(local.tombs[legacyUid(note)] >= (note.at || 0))))) return false;
+    // 片側ですでに uid が付いた同じ付箋は、そちらの uid を引き継ぐ。
+    const sameLegacy = (a, b) => !a.from && !b.from && a.id === b.id && a.text === b.text && a.x === b.x && a.y === b.y;
+    const importKey = (note) => {
+      if (!note?.from) return undefined;
+      const { theme, id, text, dev, own } = note.from;
+      return JSON.stringify([theme, id, text, dev || (own ? deviceId() : 'unknown'), note.text, note.x, note.y]);
+    };
+    const identify = (side, other) => side.notes.filter((note) => note
+      && (note.uid || !other.notes.some((candidate) => candidate?.uid && sameLegacy(note, candidate))))
+      .map((note) => {
+        if (note.uid || !note.from) return withStoredUid(note);
+        const key = importKey(note);
+        const candidates = other.notes.filter((candidate) => importKey(candidate) === key);
+        if (candidates.length === 1 && candidates[0].uid
+          && !side.notes.some((candidate) => candidate !== note && importKey(candidate) === key)) {
+          return { ...withStoredUid(note), uid: candidates[0].uid };
         }
-        finish(new Error('別の窓が保存中'));
-      }, lockWaitMs);
-      let request;
-      try {
-        request = indexedDB.open(lockName, 1);
-      } catch (error) {
-        finish(error);
-        return;
-      }
-      request.onupgradeneeded = () => request.result.createObjectStore(lockStore);
-      request.onerror = () => finish(request.error ?? new Error('排他を開けませんでした'));
-      request.onsuccess = () => {
-        db = request.result;
-        if (settled) {
-          db.close();
-          return;
-        }
-        let result;
-        let failure = null;
+        return withStoredUid(note);
+      });
+    const localNotes = identify(local, backup);
+    const backupNotes = identify(backup, local);
+    const tombs = { ...local.tombs };
+    // 取り込み元のない旧形式で採番前に消した記録は、控えにだけ UID がある従来の形式にも適用する。
+    for (const note of [...localNotes, ...backupNotes]) {
+      if (note.from) continue;
+      const oldUid = legacyUid(note);
+      const deletedAt = Math.max(local.tombs[oldUid] ?? -1, backupTombs[oldUid] ?? -1);
+      if (deletedAt >= (note.at || 0)) tombs[note.uid] = Math.max(tombs[note.uid] ?? 0, deletedAt);
+    }
+    const merged = mergeMemo({ notes: localNotes, tombs }, { notes: backupNotes, tombs: backupTombs });
+    const remaining = new Map(merged.notes.map((note) => [note.uid, note]));
+    const out = [];
+    for (const note of localNotes) {
+      const kept = remaining.get(note.uid);
+      if (kept) out.push(kept === note ? note : { ...kept, id: note.id });
+      remaining.delete(note.uid);
+    }
+    const used = new Set(out.map((note) => note.id));
+    let next = Math.max(0, ...used) + 1;
+    for (const note of remaining.values()) {
+      const id = used.has(note.id) ? next : note.id;
+      out.push(id === note.id ? note : { ...note, id });
+      used.add(id);
+      next = Math.max(next, id + 1);
+    }
+    const text = JSON.stringify(out);
+    saveMergedRecords(merged.tombs, () => {
+      if (text !== (before ?? '[]')) localStorage.setItem(storageKey, text);
+    }, recovered || undefined);
+    return Boolean(recovered) || text !== (before ?? '[]');
+  }
+
+  function saveMergedRecords(tombs, saveNotes, legacyDone) {
+    const tombsBefore = localStorage.getItem(tombKey);
+    const notesBefore = legacyDone ? localStorage.getItem(storageKey) : null;
+    try {
+      saveTombs(tombs);
+      saveNotes();
+      if (legacyDone) {
         try {
-          transaction = db.transaction(lockStore, 'readwrite');
-          transaction.objectStore(lockStore).get(lockStore).onsuccess = () => {
-            if (settled) return;
-            started = true;
-            try {
-              result = update();
-            } catch (error) {
-              failure = error;
-            }
-          };
+          localStorage.setItem(legacyDoneKey, JSON.stringify(legacyDone));
         } catch (error) {
-          finish(error);
-          return;
+          // 付箋もごみ箱も変わらない回の印は、書けなくても失う物が無い
+          if (legacyDone.trash.length || localStorage.getItem(storageKey) !== notesBefore) throw error;
         }
-        transaction.oncomplete = () => finish(failure, result);
-        transaction.onabort = () => finish(failure ?? transaction.error ?? new Error('排他が中断されました'));
-      };
-    });
+      }
+    } catch (error) {
+      putBack(tombKey, tombsBefore);
+      if (legacyDone) putBack(storageKey, notesBefore);
+      throw error;
+    }
+  }
+
+  async function commitNotesUpdate(update) {
+    const run = (backup) => {
+      let evidence;
+      if (!readLegacyDone() && !backup?.legacyDone) {
+        const tombs = { ...readTimes(tombKey), ...backup?.tombs };
+        const deletes = { ...readTimes(sourceDeleteKey), ...backup?.sourceDeletes };
+        const priorNotes = [...storedList(), ...(Array.isArray(backup?.notes) ? backup.notes : [])];
+        const hadState = localStorage.getItem(storageKey) !== null || priorNotes.length || Object.keys(tombs).length
+          || Object.keys(deletes).length || localStorage.getItem(ackKey) !== null || readTrash().length;
+        evidence = { tombs, deletes, priorNotes, hadState };
+      }
+      const restored = reconcileNotes(backup);
+      const migrated = evidence && migrateLegacy(evidence);
+      return update(restored || migrated);
+    };
+    const deadline = performance.now() + notesStoreLimit;
+    const db = await openNotesStore();
+    if (!db) return run();
+    try {
+      let transaction, store, read;
+      try {
+        transaction = db.transaction(notesStore, 'readwrite');
+        store = transaction.objectStore(notesStore);
+        read = store.get(storageKey);
+      } catch {
+        return run();
+      }
+      return await new Promise((resolve, reject) => {
+        let ran = false, finished = false, result;
+        const finish = () => {
+          if (finished) return;
+          finished = true;
+          clearTimeout(timer);
+          try { resolve(ran ? result : run()); } catch (error) { reject(error); }
+        };
+        const abort = () => { try { transaction.abort(); } catch { /* 確定済み */ } };
+        const timer = setTimeout(() => { abort(); finish(); }, Math.max(0, deadline - performance.now()));
+        transaction.oncomplete = finish;
+        transaction.onabort = finish;
+        read.onsuccess = () => {
+          if (finished) return;
+          ran = true;
+          try {
+            result = run(read.result);
+          } catch (error) {
+            finished = true;
+            clearTimeout(timer);
+            abort();
+            reject(error);
+            return;
+          }
+          // localStorage へ保存した後で控えを確定する。控えが失敗した回は次の読み合わせで拾う。
+          try {
+            const notes = JSON.parse(localStorage.getItem(storageKey) ?? '[]');
+            // 読み取れない一覧や、まだ uid の無い一覧で、既存の控えを上書きしない。
+            if (!Array.isArray(notes) || notes.some((note) => !note?.uid)) return;
+            const snapshot = { notes, tombs: readTombs(), legacyDone: readLegacyDone() };
+            if ((read.result || notes.length || Object.keys(snapshot.tombs).length || snapshot.legacyDone)
+              && JSON.stringify(read.result) !== JSON.stringify(snapshot)) store.put(snapshot, storageKey);
+          } catch { /* localStorage への保存は完了 */ }
+        };
+      });
+    } finally {
+      db.close();
+    }
   }
 
   function withNotesWrite(update) {
-    if (navigator.locks) return navigator.locks.request(storageKey, { signal: AbortSignal.timeout(3_000) }, update);
-    // IndexedDB も無い環境は窓をまたぐ排他の手段が無いので、そのまま書く
-    if (typeof indexedDB === 'undefined') return Promise.resolve().then(update);
-    return withStoreTransaction(update);
+    if (typeof navigator.locks?.request !== 'function') throw writeLockUnavailable;
+    return navigator.locks.request(storageKey, { signal: AbortSignal.timeout(3_000) }, () => commitNotesUpdate(update));
   }
 
   let notes = [];
@@ -779,10 +1203,23 @@
   const home = { x: 24, y: 108, scale: 1 };
   let camera = home;
   let frame = 0;
+  let coverageScale = 1;
 
   function paintCamera() {
     const { x, y, scale } = camera;
-    world.style.transform = 'translate3d(' + x + 'px, ' + y + 'px, 0) scale(' + scale + ')';
+    const transform = (left, top) => 'translate3d(' + left + 'px, ' + top + 'px, 0) scale(' + scale + ')';
+    world.style.transform = transform(x, y);
+    // 画面左上の直前まで、絵をタイルの周期ぶん寄せる。盤の座標が遠くても画面の近くで描ける。
+    const period = tileSize * scale;
+    const phase = (offset) => -((-offset % period + period) % period);
+    background.style.transform = transform(phase(x), phase(y));
+
+    // 表面の寸法は倍率が2の累乗をまたぐときに更新する。残りのコマは同じ絵をtransformで動かす。
+    const nextCoverageScale = 2 ** Math.floor(Math.log2(scale));
+    if (nextCoverageScale !== coverageScale) {
+      coverageScale = nextCoverageScale;
+      background.style.setProperty('--coverage', 1 / coverageScale);
+    }
   }
 
   function stopFlight() {
@@ -820,7 +1257,7 @@
     const origin = camera;
     const started = performance.now();
     function step(time) {
-      const progress = Math.min(1, (time - started) / 380);
+      const progress = Math.min(1, (time - started) / 190);
       const t = (1 - Math.cos(Math.PI * progress)) / 2;
       camera = {
         x: origin.x + (destination.x - origin.x) * t,
@@ -855,20 +1292,149 @@
       fragment.append(card);
     }
     world.replaceChildren(fragment);
+    emptyBoard.hidden = notes.length > 0 || !element('loading').hidden;
   }
 
   function restore() {
     try {
       notes = readNotes();
-      storageStatus.textContent = legacySkipped ? '旧案のメモの一部を読み込めませんでした' : '';
+      showStorageStatus(legacyStatus());
+      element('legacy-trash-open').hidden = !readLegacyDone()?.trash?.length;
       renderNotes();
       if (!searchPanel.hidden) renderResults();
     } catch {
-      storageStatus.textContent = '端末のメモを読み込めませんでした';
+      showStorageStatus('端末のメモを読み込めませんでした');
     }
   }
 
-  function openEditor(id = null) {
+  // 書きかけの控え: 保存前の字を端末に残す（iOS は裏に回ったページを捨てる・戻るや「閉じる」でも字が消えないように）。
+  // 控えは 1 件ごとに番号を持つ。保存・削除・空欄・元の本文・本文の競合後に閉じる操作で、開いていた控えを外す
+  const draftKey = storageKey + ':draft';
+  // 並んで開いた別のタブが編集中の字は混ぜない。ページは生きているあいだ自分の名前の鍵を持ち、鍵の無い控え（捨てられたページの物）だけを引き継ぐ
+  const draftOwner = newUid();
+  const draftOwners = new Set([draftOwner]);
+  // 書けなかった控えと、消せなかった控えの番号は、このページに一時保持する
+  const temporaryDrafts = new Map();
+  const discardedDrafts = new Set();
+  let editingDraft = null;
+  let conflicted = false;
+  let settled = false;
+  const saveButton = element('save-note');
+  const conflictDraftNotice = '閉じると下書きは消えます。別の付箋に保存できます。';
+  function showConflict(message) {
+    conflicted = true;
+    editorError.textContent = message;
+    saveButton.textContent = '別の付箋に保存';
+  }
+  function readDrafts() {
+    try {
+      const list = JSON.parse(localStorage.getItem(draftKey) || '[]');
+      return Array.isArray(list) ? list.filter((item) => item && typeof item.text === 'string' && item.key) : [];
+    } catch { return null; }
+  }
+  function writeDrafts(list) {
+    try {
+      if (list.length) localStorage.setItem(draftKey, JSON.stringify(list.slice(-200)));
+      else localStorage.removeItem(draftKey);
+      return true;
+    } catch { return false; }
+  }
+  function updateDrafts(update = (list) => list) {
+    const list = readDrafts();
+    if (list === null) return false;
+    const remaining = discardedDrafts.size ? list.filter(({ key }) => !discardedDrafts.has(key)) : list;
+    const next = update(remaining);
+    if ((next !== remaining || remaining.length !== list.length) && !writeDrafts(next)) return false;
+    discardedDrafts.clear();
+    return true;
+  }
+  function reportDraftSave(saved) {
+    const message = saved ? '' : '書きかけを保存できませんでした。このタブを開いている間は続きから開けます。';
+    if (draftWarning.textContent !== message) draftWarning.textContent = message;
+  }
+  // 番号は消した付箋のあとで使い回されるので、uid が無い間は開いたときの本文まで一致したものだけを同じ付箋とみなす
+  const isDraftOf = (item, note) => {
+    if (item.base === null) return false;
+    if (item.uid) return item.uid === note.uid;
+    return item.id === note.id && item.base === note.text;
+  };
+  // 控えの付箋（無ければ null）。元の付箋がもう無い控えは、新しい付箋の書きかけとして出す
+  const noteOfDraft = (item) => notes.find((note) => isDraftOf(item, note)) ?? null;
+  const canRestoreDraft = (item) => draftOwners.has(item.owner) && !discardedDrafts.has(item.key);
+  const findDraft = (note) => [...temporaryDrafts.values()].findLast((item) => noteOfDraft(item) === note)
+    ?? readDrafts()?.findLast((item) => canRestoreDraft(item) && noteOfDraft(item) === note);
+  function dropDraft() {
+    if (editingDraft === null) return true;
+    temporaryDrafts.delete(editingDraft);
+    discardedDrafts.add(editingDraft);
+    editingDraft = null;
+    return updateDrafts();
+  }
+  function keepDraft(open = true) {
+    if (!editor.open || closing || settled || conflicted) return;
+    const text = textarea.value;
+    if (!text.trim() || text === editingText) {
+      dropDraft();
+      reportDraftSave(true);
+      return;
+    }
+    editingDraft ??= newUid();
+    const item = { key: editingDraft, owner: draftOwner, id: editingId, uid: editingNote?.uid ?? null, base: editingText, text, open };
+    // 鍵の無い環境では生きているタブを見分けられないので、このページにだけ控える
+    const saved = typeof navigator.locks?.request === 'function'
+      && updateDrafts((list) => [...list.filter(({ key }) => key !== item.key), item]);
+    if (saved) temporaryDrafts.delete(item.key);
+    else temporaryDrafts.set(item.key, item);
+    reportDraftSave(saved);
+  }
+  async function adoptDrafts() {
+    const list = readDrafts();
+    if (list === null) return false;
+    const owners = new Set(list.map((item) => item.owner).filter((owner) => !draftOwners.has(owner)));
+    if (!owners.size) return true;
+    let held = [];
+    if (typeof navigator.locks?.query === 'function') {
+      const state = await Promise.race([navigator.locks.query().catch(() => null),
+        new Promise((resolve) => setTimeout(resolve, 1_000, null))]);
+      if (!state) return false;
+      held = state.held.map(({ name }) => name);
+    }
+    let all = true;
+    for (const owner of owners) {
+      if (held.includes(draftKey + ':' + owner)) all = false;
+      else draftOwners.add(owner);
+    }
+    return all;
+  }
+  // 編集の途中でページが捨てられていたら、開き直したときに同じ窓を出す
+  async function reopenDraft(recover) {
+    // 捨てられたページの鍵は少し遅れて外れることがあるので、間を置いて見直す
+    for (const wait of [0, 200, 800, 2_000]) {
+      if (wait) await new Promise((resolve) => setTimeout(resolve, wait));
+      const all = await adoptDrafts();
+      await recover;
+      if (editor.open || closing) return;
+      const list = readDrafts();
+      if (list === null) continue;
+      const item = list.findLast((candidate) => candidate.open === true && !temporaryDrafts.has(candidate.key) && canRestoreDraft(candidate));
+      if (item) { openEditor(noteOfDraft(item)?.id ?? null, item); return; }
+      if (all && list.every(({ owner }) => draftOwners.has(owner))) return;
+    }
+  }
+
+  const palette = element('palette');
+  let pickedColor = null;
+  function markColor(color) {
+    for (const swatch of palette.children) swatch.setAttribute('aria-pressed', String(Number(swatch.dataset.color) === color));
+  }
+  palette.addEventListener('click', (event) => {
+    const swatch = event.target.closest('button');
+    if (!swatch || saving || closing) return;
+    pickedColor = Number(swatch.dataset.color);
+    markColor(pickedColor);
+  });
+
+  function openEditor(id = null, draft = undefined) {
     if (editor.open || closing) return;
     const note = notes.find((item) => item.id === id);
     if (id !== null && !note) return;
@@ -877,11 +1443,24 @@
     searchPanel.hidden = true;
     editingId = id;
     editingText = note?.text ?? null;
-    editingNote = note ? { id: note.id, text: note.text, from: note.from, fresh: note.fresh } : null;
+    editingNote = note ? { id: note.id, text: note.text, from: note.from, uid: note.uid } : null;
+    settled = false;
+    conflicted = false;
+    saveButton.textContent = '保存';
     editorError.textContent = '';
+    draftWarning.textContent = '';
     disarmDelete();
     deleteButton.hidden = !note;
-    textarea.value = note?.text ?? '';
+    if (discardedDrafts.size) updateDrafts();
+    const kept = draft ?? findDraft(note ?? null);
+    editingDraft = kept?.key ?? null;
+    // 出した控えはすぐ自分の物にする（同時に開き直した別のタブが同じ字を出さない）
+    if (kept) reportDraftSave(!temporaryDrafts.has(kept.key) && updateDrafts((list) => list.map((item) => item.key === kept.key ? { ...item, owner: draftOwner } : item)));
+    // 控えたあとの更新と見分けられるように、開いたときの本文で比べる
+    if (kept && note) editingText = kept.base;
+    textarea.value = kept?.text ?? note?.text ?? '';
+    pickedColor = null;
+    markColor(colorOf(note ?? { id: notes.reduce((max, item) => Math.max(max, item.id), 0) + 1 }));
     textarea.scrollTop = 0;
     textarea.scrollLeft = 0;
     editor.showModal();
@@ -905,13 +1484,26 @@
       && top + note.height * camera.scale <= board.clientHeight - 82;
   }
 
+  // 保存せずに閉じる。書きかけは次に同じ付箋（新しい付箋なら「追加」）を開いたときに続きから出す。
+  // 別の端末で本文が変わったときは、開き直すと新しい本文が出るように下書きを外す
+  function leaveEditor() {
+    if (conflicted) {
+      dropDraft();
+      restore();
+    } else keepDraft(false);
+    void closeEditor();
+  }
+  textarea.addEventListener('input', () => keepDraft());
+  document.addEventListener('visibilitychange', () => { if (document.hidden) keepDraft(); else void adoptDrafts(); });
+  window.addEventListener('pagehide', () => keepDraft());
+
   element('add').addEventListener('click', () => openEditor());
-  element('cancel-edit').addEventListener('click', () => { if (!closing && !saving) void closeEditor(); });
+  element('cancel-edit').addEventListener('click', () => { if (!closing && !saving) leaveEditor(); });
   editor.addEventListener('cancel', (event) => {
     event.preventDefault();
-    if (!closing && !saving) void closeEditor();
+    if (!closing && !saving) leaveEditor();
   });
-  element('editor-form').addEventListener('submit', async (event) => {
+  async function saveEditor(event) {
     event.preventDefault();
     if (saving || closing || !editor.open) return;
     const text = textarea.value;
@@ -929,32 +1521,54 @@
       saved = await withNotesWrite(() => {
         const latest = readNotes();
         const previous = isNew ? undefined : findSame(latest, editingNote);
-        if (!isNew && !previous) {
-          editorError.textContent = '元の付箋を読み込めませんでした';
+        // 本文の競合を知らせた後の保存では、入力を別の付箋として残す。
+        const copy = !isNew && conflicted;
+        const added = isNew || copy;
+        if (!added && !previous) {
+          if (text === editingText) {
+            editorError.textContent = '元の付箋を読み込めませんでした';
+            return null;
+          }
+          editingId = null;
+          editingText = null;
+          editingNote = null;
+          disarmDelete();
+          deleteButton.hidden = true;
+          keepDraft();
+          editorError.textContent = '元の付箋が見つかりません。閉じても「追加」から続きを書けます。';
+          saveButton.textContent = '別の付箋に保存';
           return null;
         }
-        if (previous && previous.text !== editingText) {
-          editorError.textContent = '別のタブで本文が更新されました。下書きをコピーしてから付箋を開き直してください。';
+        const changedElsewhere = previous?.text !== editingText;
+        if (!added && changedElsewhere && text !== editingText && text !== previous?.text) {
+          showConflict('別のタブで本文が更新されました。' + conflictDraftNotice);
           return null;
         }
-        const id = isNew ? latest.reduce((max, note) => Math.max(max, note.id), 0) + 1 : previous.id;
+        const id = added ? latest.reduce((max, note) => Math.max(max, note.id), 0) + 1 : previous.id;
+        const content = !added && text === editingText ? previous.text : text;
         // 新しく作る付箋には新入口の由来の印を付ける。開いた付箋は印と取り込み元をそのまま引き継ぐ
-        const [draft] = measureNotes([isNew ? { id, text, made: madeHere }
-          : { id, text, ...(previous.uid && { uid: previous.uid }), ...(previous.from && { from: previous.from }),
+        const [draft] = measureNotes([added ? { id, text: content, made: madeHere }
+          : { id, text: content, ...(previous.uid && { uid: previous.uid }), ...(previous.from && { from: previous.from }),
             ...(previous.made && { made: previous.made }) }]);
         const point = toWorld(center());
         const x = previous?.x ?? Math.round(point.x - draft.width / 2);
         const y = previous?.y ?? Math.round(point.y - draft.height / 2);
-        const placed = nearestFree({ ...draft, x, y }, latest.filter((note) => note !== previous));
-        const updated = isNew ? [...latest, placed] : latest.map((note) => note === previous ? placed : note);
-        const written = writeNotes(updated);
+        const placed = nearestFree({ ...draft, x, y }, added ? latest : latest.filter((note) => note !== previous));
+        const updated = added ? [...latest, placed] : latest.map((note) => note === previous ? placed : note);
+        const positioned = placed.x !== x || placed.y !== y ? placed : undefined;
+        const written = writeNotes(updated, { positioned });
         // 書いた付箋は保存済み（IDが固定）になる
-        notes = updated.map(({ fresh: _saved, ...note }, index) => ({ ...note, uid: written[index].uid, at: written[index].at }));
-        storageStatus.textContent = '';
-        return placed;
+        notes = updated.map((note, index) => ({ ...note, uid: written[index].uid, at: written[index].at }));
+        dropDraft();
+        settled = true;
+        const colorSaved = saveColor(written.find((item) => item.id === id).uid, pickedColor);
+        showStorageStatus(!colorSaved ? '付箋は保存しました。色は保存できませんでした。' :
+          copy ? '競合した編集を別の付箋に保存しました' : legacyStatus());
+        return { id, added };
       });
-    } catch {
-      editorError.textContent = '端末に保存できませんでした。入力はこの画面に残っています。';
+    } catch (error) {
+      const message = error === writeLockUnavailable ? error.message : '端末に保存できませんでした。';
+      editorError.textContent = message + '入力はこの画面に残っています。';
     } finally {
       textarea.readOnly = false;
       saving = false;
@@ -967,9 +1581,12 @@
     await closeEditor();
     const note = notes.find(({ id }) => id === saved.id);
     selectedId = note?.id ?? null;
-    renderNotes(isNew ? selectedId : null);
+    renderNotes(saved.added ? selectedId : null);
     if (note && !withinView(note)) flyTo(note, Math.max(1, camera.scale));
-  });
+  }
+  element('editor-form').addEventListener('submit', saveEditor);
+  // スマホ枠のsandboxではフォーム送信が禁止されるため、保存ボタンから同じ処理を呼ぶ。
+  if (window.MEMO_PREVIEW) saveButton.addEventListener('click', saveEditor);
 
   const searchable = (text) => text.normalize('NFKC').toLocaleLowerCase('ja');
   function renderResults() {
@@ -980,6 +1597,7 @@
       const result = document.createElement('button');
       result.type = 'button';
       result.className = 'result';
+      result.dataset.color = colorOf(note);
       result.textContent = note.text;
       result.addEventListener('click', () => {
         searchPanel.hidden = true;
@@ -996,13 +1614,18 @@
 
   query.addEventListener('focus', renderResults);
   query.addEventListener('input', renderResults);
+  element('clear-query').addEventListener('click', () => {
+    query.value = '';
+    renderResults();
+    query.focus();
+  });
   query.addEventListener('keydown', (event) => {
     if (event.isComposing || event.keyCode === 229) return;
     if (event.key === 'Escape') {
       event.preventDefault();
       searchPanel.hidden = true;
     }
-    if (event.key === 'Enter') results.firstElementChild?.click();
+    if (event.key === 'Enter' && !searchPanel.hidden) results.firstElementChild?.click();
   });
 
   const noteIdAt = (target) => Number(target.closest('[data-note-id]')?.dataset.noteId);
@@ -1031,8 +1654,6 @@
         a.drag = true;
         a.note = null;
         a.card = null;
-        a.slack = { x: 0, y: 0 };
-        a.hand = null;
       }
       return;
     }
@@ -1043,8 +1664,17 @@
   function clearDrag(pointer) {
     pointer.dirty = false;
     if (!pointer.card) return;
-    pointer.card.classList.remove('is-moving');
+    pointer.card.classList.remove('is-moving', 'is-pressed');
     pointer.card.style.transform = '';
+  }
+
+  function releaseCard(card) {
+    if (!card?.classList.contains('is-pressed')) return;
+    card.classList.add('is-releasing');
+    requestAnimationFrame(() => {
+      void Promise.allSettled(card.getAnimations().map((animation) => animation.finished))
+        .then(() => card.classList.remove('is-releasing'));
+    });
   }
 
   // 離した位置をその場で付箋に写す。保存（非同期）が済むまで元の位置へ一瞬戻るとカクつくため、
@@ -1060,7 +1690,7 @@
     clearDrag(pointer);
   }
 
-  // 付箋や盤面が付いていく指の位置。動き始めの遊び（7px）をそのまま足すと、つかんだ瞬間に 7px 跳ねる。
+  // 付箋が付いていく指の位置。動き始めの遊び（7px）をそのまま足すと、つかんだ瞬間に 7px 跳ねる。
   // 遊びの分を差し引き、指がさらに 40px 進むあいだに 0 へ溶かす（跳ねずに、最後は指の真下に戻る）
   function handPosition(pointer) {
     const { slack, start } = pointer;
@@ -1090,6 +1720,7 @@
     const note = notes.find((item) => item.id === id);
     const card = note ? cardFor(id) : null;
     card?.classList.remove('is-new');
+    card?.classList.add('is-pressed');
     pointers.set(event.pointerId, {
       ...position, start: position, slack: { x: 0, y: 0 }, id, note, card, placed: note, drag: false, dirty: false,
     });
@@ -1126,6 +1757,7 @@
     const x = moveAxis(placed, targetX, 'x', others);
     const y = moveAxis({ ...placed, x }, targetY, 'y', others);
     pointer.placed = { ...placed, x, y };
+    card.classList.remove('is-pressed');
     card.classList.add('is-moving');
     card.style.transform = 'translate3d(' + (x - note.x) + 'px, ' + (y - note.y) + 'px, 0)';
   }
@@ -1141,6 +1773,13 @@
       placeAnchor(middle, pinch.anchor, limitZoom(pinch.scale * distance / pinch.distance));
       return;
     }
+    if (!pointer.note) {
+      pointer.drag = true;
+      lastTap = null;
+      camera = { ...camera, x: camera.x + pointer.x - previous.x, y: camera.y + pointer.y - previous.y };
+      paintCamera();
+      return;
+    }
     if (!pointer.drag) {
       const dx = pointer.x - pointer.start.x;
       const dy = pointer.y - pointer.start.y;
@@ -1148,19 +1787,10 @@
       if (distance < 7) return;
       pointer.drag = true;
       lastTap = null;
-      // 動き始めの遊び（7px）を差し引く（handPosition）。差し引かないと、つかんだ瞬間に付箋や盤面が 7px 跳ねる
+      // 動き始めの遊び（7px）を差し引く（handPosition）。差し引かないと、つかんだ瞬間に付箋が 7px 跳ねる
       pointer.slack = { x: dx * 7 / distance, y: dy * 7 / distance };
-      pointer.hand = { x: pointer.start.x, y: pointer.start.y };
     }
-    if (pointer.note) {
-      scheduleMove(pointer);
-    } else {
-      const hand = handPosition(pointer);
-      const from = pointer.hand ?? previous;   // ピンチから 1 本指に戻ったときは遊びが無いので直前の位置から
-      camera = { ...camera, x: camera.x + hand.x - from.x, y: camera.y + hand.y - from.y };
-      pointer.hand = hand;
-      paintCamera();
-    }
+    scheduleMove(pointer);
   });
 
   async function savePosition(pointer) {
@@ -1173,7 +1803,7 @@
         if (current) {
           const moved = nearestFree({ ...current, x: placed.x, y: placed.y },
             latest.filter((item) => item !== current));
-          writeNotes(latest.map((item) => item === current ? moved : item));
+          writeNotes(latest.map((item) => item === current ? moved : item), { positioned: moved });
         }
         if (pointers.size) refreshAfterGesture = true;
         else restore();
@@ -1182,7 +1812,7 @@
       // 保存できなかった位置を画面に残すと、別の付箋の保存の成功で黙って元へ戻る。付箋と画面を保存の中身へ戻してから知らせる
       if (pointers.size) refreshAfterGesture = true;
       else restore();
-      storageStatus.textContent = '付箋の位置を保存できませんでした';
+      showStorageStatus('付箋の位置を保存できませんでした');
     }
   }
 
@@ -1191,7 +1821,10 @@
     if (!pointer) return;
     pointers.delete(event.pointerId);
     if (!cancelled && !pinch && pointer.drag && pointer.note) settleDrag(pointer);
-    else clearDrag(pointer);
+    else {
+      if (!cancelled && !pinch) releaseCard(pointer.card);
+      clearDrag(pointer);
+    }
     if (cancelled || pinch) {
       lastTap = null;
       resetPinch();
@@ -1234,6 +1867,7 @@
   }, { passive: false });
 
   board.addEventListener('keydown', (event) => {
+    if (event.target !== board) return;
     const steps = { ArrowLeft: [60, 0], ArrowRight: [-60, 0], ArrowUp: [0, 60], ArrowDown: [0, -60] };
     const step = steps[event.key];
     if (!step && event.key !== '+' && event.key !== '-') return;
@@ -1249,7 +1883,7 @@
   });
 
   window.addEventListener('storage', (event) => {
-    if (event.key !== storageKey && !legacyKeys.has(event.key) && event.key !== null) return;
+    if (event.key !== storageKey && event.key !== legacyDoneKey && event.key !== null) return;
     if (pointers.size) refreshAfterGesture = true;
     else restore();
   });
@@ -1274,6 +1908,44 @@
   }
 
   // ---- 削除（間違えて消さない確かめ・元に戻すは 1 回） ----------------------------------
+  function paintLegacyTrash() {
+    const list = element('legacy-trash-list');
+    list.replaceChildren();
+    for (const entry of readLegacyDone()?.trash ?? []) {
+      const row = document.createElement('li');
+      const text = document.createElement('pre');
+      text.textContent = entry.text;
+      const back = document.createElement('button');
+      back.type = 'button';
+      back.className = 'plate save';
+      back.textContent = '元に戻す';
+      back.addEventListener('click', async () => {
+        try {
+          await withNotesWrite(() => {
+            const done = readLegacyDone();
+            if (!done.trash.some(({ uid }) => uid === entry.uid)) return;
+            const latest = readNotes();
+            const id = latest.reduce((max, note) => Math.max(max, note.id), 0) + 1;
+            const [sized] = measureNotes([{ ...entry, id, made: madeHere }]);
+            writeNotes([...latest, nearestFree(sized, latest)], { legacyDone: { ...done, trash: done.trash.filter(({ uid }) => uid !== entry.uid) } });
+          });
+          restore();
+          paintLegacyTrash();
+          if (!readLegacyDone().trash.length) element('legacy-trash').close();
+        } catch {
+          element('legacy-trash-error').textContent = '元に戻せませんでした。';
+        }
+      });
+      row.append(text, back);
+      list.append(row);
+    }
+  }
+  element('legacy-trash-open').addEventListener('click', () => {
+    element('legacy-trash-error').textContent = '';
+    paintLegacyTrash();
+    element('legacy-trash').showModal();
+  });
+
   const deleteButton = element('delete-note');
   const toast = element('toast');
   const toastText = element('toast-text');
@@ -1319,12 +1991,14 @@
           return null;
         }
         if (previous.text !== editingText) {
-          editorError.textContent = '別のタブで本文が更新されました。開き直してから消してください。';
+          showConflict('別のタブで本文が更新されました。開き直してから消してください。' + conflictDraftNotice);
           return null;
         }
         const updated = latest.filter((note) => note !== previous);
         const written = writeNotes(updated);
-        notes = updated.map(({ fresh: _saved, ...note }, index) => ({ ...note, uid: written[index].uid, at: written[index].at }));
+        notes = updated.map((note, index) => ({ ...note, uid: written[index].uid, at: written[index].at }));
+        dropDraft();
+        settled = true;
         return previous;
       });
     } catch {
@@ -1347,10 +2021,9 @@
         const latest = readNotes();
         if (removed.uid && latest.some((note) => note.uid === removed.uid)) return;
         const id = latest.some((note) => note.id === removed.id) ? latest.reduce((max, note) => Math.max(max, note.id), 0) + 1 : removed.id;
-        const { fresh: _fresh, ...rest } = removed;
-        const placed = nearestFree({ ...rest, id }, latest);
+        const placed = nearestFree({ ...removed, id }, latest);
         const written = writeNotes([...latest, placed]);
-        notes = [...latest, placed].map(({ fresh: _saved, ...note }, index) => ({ ...note, uid: written[index].uid, at: written[index].at }));
+        notes = [...latest, placed].map((note, index) => ({ ...note, uid: written[index].uid, at: written[index].at }));
       });
       hideToast();
       renderNotes();
@@ -1369,6 +2042,13 @@
   // 同じ付箋（uid）は本文と位置を別々に合わせる。本文は tat（本文を直した版）、位置は pat（位置を直した版）が大きい方を採る
   // （版の無い前の形は at を両方の版とみなす）。消した記録（tombs）は付箋の at（本文と位置の新しい方）以後なら消す（同じ版は消した方）
   // 同じ版どうしは届いた順によらず両側で同じ方を採る（本文は文字の並びの大きい方、位置は x、次に y の大きい方）
+  // 同じ本文版の別の本文は、再送でも同じ uid になる別の付箋に残す。
+  // 同じ取り込み元なら、どの端末の物か分かる方（置き場では dev、端末では自分の印 own も）を採る。印の無い前の版の記録に、あとから印を補う
+  const knownFrom = (from) => !!from && (from.dev ? from.dev !== 'unknown' : from.own === true);
+  const markedFrom = (from, other) => {
+    if (!from) return other;
+    return !knownFrom(from) && knownFrom(other) && from.theme === other.theme && from.id === other.id && from.text === other.text ? other : from;
+  };
   function mergeMemo(a, b) {
     const tombs = {};
     for (const side of [a, b]) {
@@ -1378,52 +2058,110 @@
     const newer = (note, current, key, tie) => version(note, key) > version(current, key)
       || (version(note, key) === version(current, key) && tie(note, current));
     const byUid = new Map();
-    for (const note of [...(a.notes || []), ...(b.notes || [])]) {
-      if (!note || typeof note.uid !== 'string' || !note.uid) continue;
+    const copies = new Map();
+    const dropped = [];
+    const isDeleted = (note) => tombs[note.uid] !== undefined && tombs[note.uid] >= (note.at || 0);
+    const combine = (note, keepConflict = false) => {
       const current = byUid.get(note.uid);
       if (!current) {
         byUid.set(note.uid, note);
-        continue;
+        return;
       }
       const base = (note.at || 0) > (current.at || 0) ? note : current;
       const words = newer(note, current, 'tat', (n, c) => String(n.text) > String(c.text)) ? note : current;
       const place = newer(note, current, 'pat', (n, c) => n.x > c.x || (n.x === c.x && n.y > c.y)) ? note : current;
       const tat = version(words, 'tat');
       const pat = version(place, 'pat');
-      byUid.set(note.uid, { ...base, text: words.text, x: place.x, y: place.y, tat, pat, at: Math.max(base.at || 0, tat, pat) });
+      if (keepConflict && note.text !== current.text && version(note, 'tat') === version(current, 'tat')) {
+        const other = words === note ? current : note;
+        copies.set(conflictUid(other, tat), { note: other, tat });
+      }
+      const from = base.made === 'memo' ? undefined : markedFrom(base.from, (base === note ? current : note).from);
+      byUid.set(note.uid, { ...base, ...(from && { from }), text: words.text, x: place.x, y: place.y, tat, pat, at: Math.max(base.at || 0, tat, pat) });
+    };
+    for (const note of [...(a.notes || []), ...(b.notes || [])]) {
+      if (note && typeof note.uid === 'string' && note.uid) combine(note, true);
+    }
+    for (const [uid, { note, tat }] of copies) {
+      if (isDeleted(byUid.get(note.uid))) {
+        dropped.push(note);
+        continue;
+      }
+      combine({ id: note.id, x: note.x, y: note.y, text: note.text, uid, at: tat, tat, pat: tat, made: 'memo' });
     }
     const notes = [];
-    const dropped = [];
     for (const note of byUid.values()) {
-      const gone = tombs[note.uid] !== undefined && tombs[note.uid] >= (note.at || 0);
-      (gone ? dropped : notes).push(note);
+      (isDeleted(note) ? dropped : notes).push(note);
     }
     return { notes, tombs, dropped };
+  }
+
+  function conflictUid(note, tat) {
+    const key = JSON.stringify([note.uid, tat, note.text]);
+    // FNV-1a 128ビットで、元の uid の長さにかかわらず 80 文字以内の uid を作る。
+    let hash = 0x6c62272e07bb014262b821756295c58dn;
+    const prime = 0x1000000000000000000013bn;
+    for (let i = 0; i < key.length; i++) {
+      const unit = key.charCodeAt(i);
+      hash = BigInt.asUintN(128, (hash ^ BigInt(unit & 0xff)) * prime);
+      hash = BigInt.asUintN(128, (hash ^ BigInt(unit >>> 8)) * prime);
+    }
+    return 'conflict-' + hash.toString(16).padStart(32, '0');
   }
   // MERGE-END
 
   const apiUrl = window.MEMO_API_URL || '';
+  const newAppUrl = 'https://nanacorobi915.github.io/memo/';
   const pinKey = '8on7-memo:pin';
   const syncChip = element('sync-chip');
-  const pinDialog = element('pin-dialog');
-  const pinInput = element('pin-input');
+  const reconnect = element('reconnect');
+  const connectPhone = element('connect-phone');
   const syncLimitMs = 20_000;
   const trashMaxChars = 20_000;   // 置き場が受け取る控え 1 件の上限（Code.gs の MAX_TEXT_CHARS）
   let syncTimer = 0;
   let syncing = false;
   let syncAgain = false;
+  let staleRev = -Infinity;
+  let staleRetries = 0;
+  let syncNeedsRecovery = false;
+  let receivingPair = false;
+  let needsPin = false;
+  let observedPin;
   const getPin = () => {
     try { return localStorage.getItem(pinKey) || ''; } catch { return ''; }
   };
   function setChip(state, text) {
     syncChip.hidden = !apiUrl;
     syncChip.dataset.state = state;
+    syncChip.disabled = receivingPair;
+    connectPhone.hidden = typeof bindSetupQr !== 'function' || receivingPair || needsPin || !getPin();
     syncChip.textContent = text;
   }
+  function showReconnect() {
+    needsPin = true;
+    setChip('pin', 'PCの付箋のQRでつなぎ直す');
+  }
+  function connectionReady() {
+    needsPin = false;
+    staleRev = -Infinity;
+    staleRetries = 0;
+    syncNeedsRecovery = false;
+    if (reconnect.open) reconnect.close();
+    element('reconnect-error').textContent = '';
+    setChip('busy', '同期中…');
+  }
+  function refreshConnection() {
+    const pin = getPin();
+    if (pin === observedPin) return pin;
+    observedPin = pin;
+    if (pin) connectionReady();
+    else showReconnect();
+    return pin;
+  }
   function scheduleSync(delay = 1_500) {
-    if (!apiUrl || !getPin()) return;
+    if (!apiUrl || receivingPair || !refreshConnection() || needsPin || syncNeedsRecovery) return;
     clearTimeout(syncTimer);
-    syncTimer = setTimeout(() => void syncNow(), delay);
+    syncTimer = setTimeout(() => syncNow(false), delay);
   }
   async function callApi(fn, pin, payload) {
     const controller = new AbortController();
@@ -1438,6 +2176,28 @@
   }
   const validRemote = (note) => note && typeof note.uid === 'string' && note.uid && typeof note.text === 'string'
     && Number.isSafeInteger(note.x) && Number.isSafeInteger(note.y) && Number.isSafeInteger(note.at);
+  // 置き場が受け取った付箋の版の控え（doc: 置き場の印）。旧版の置き場ですでに期限切れになった削除を補うために送る。
+  const ackKey = storageKey + ':acked';
+  function readAcked() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(ackKey) || 'null');
+      return saved && typeof saved.doc === 'string' && saved.at && typeof saved.at === 'object' ? saved : null;
+    } catch {
+      return null;
+    }
+  }
+  function saveAcked(reply) {
+    try {
+      if (typeof reply.doc !== 'string' || !reply.doc) localStorage.removeItem(ackKey);
+      else localStorage.setItem(ackKey, JSON.stringify({ doc: reply.doc, rev: reply.rev, at: Object.fromEntries(reply.notes.filter(validRemote).map((note) => [note.uid, note.at])) }));
+    } catch { /* 控えられなければ前の控えのまま（版が違えば使われない） */ }
+  }
+  function wireFrom(from) {
+    if (!validFrom(from)) return undefined;
+    const { theme, id, text } = from;
+    const dev = from.dev || (from.own && deviceId());
+    return { theme, id, text, ...(dev && { dev }) };
+  }
   // 届いた中身を端末へ書く。端末の id は uid で引き継ぎ、新しく届いた付箋だけ空いている id を使う
   function applyMerged({ notes: list, tombs }) {
     const local = storedList();
@@ -1453,36 +2213,51 @@
         used.add(id);
         next = Math.max(next, id + 1);
       }
-      const made = known ? known.made : note.made === madeHere ? madeHere : undefined;
+      const made = note.made === madeHere ? madeHere : undefined;
+      const source = validFrom(note.from) ? note.from : undefined;
+      // この端末の旧案は own で持つ（前の版のタブもこの印で取り込み済みと見分ける）
+      const from = source?.dev && source.dev === deviceId() ? { theme: source.theme, id: source.id, text: source.text, own: true } : source;
       out.push({ id, x: note.x, y: note.y, text: note.text, uid: note.uid, at: note.at, tat: note.tat, pat: note.pat,
-        ...(known?.from && { from: known.from }), ...(made && { made }) });
+        ...(from && { from }), ...(made && { made }) });
     }
-    writeNotes(out, { remote: true, quiet: true });
-    saveTombs(tombs);
+    saveMergedRecords(tombs, () => writeNotes(out, { remote: true, quiet: true }));
   }
-  async function syncNow() {
-    if (!apiUrl) return;
-    const pin = getPin();
-    if (!pin) {
-      setChip('pin', '合言葉を入れる');
-      return;
-    }
+  function markStoredNotes() {
+    if (storedList().some((note) => !note.uid)) writeNotes(readNotes(), { quiet: true });
+  }
+
+  async function syncNow(manual = true) {
+    if (!apiUrl || receivingPair) return;
+    const pin = refreshConnection();
+    if (!pin || needsPin || (!manual && syncNeedsRecovery)) return;
     if (syncing) {
       syncAgain = true;
       return;
     }
+    clearTimeout(syncTimer);
     syncing = true;
     setChip('busy', '同期中…');
     try {
       const sent = await withNotesWrite(() => {
-        if (storedList().some((note) => !note.uid)) writeNotes(readNotes(), { quiet: true });
-        const notes = storedList().filter(validRemote).map(({ id, x, y, text, uid, at, tat, pat, made }) => ({ id, x, y, text, uid, at,
-          ...(Number.isSafeInteger(tat) && { tat }), ...(Number.isSafeInteger(pat) && { pat }), ...(made && { made }) }));
-        return { notes, tombs: readTombs(), trash: readTrash() };
+        markStoredNotes();
+        const tombs = readTombs();
+        const live = storedList().filter((note) => validRemote(note) && !isStoredDeleted(note, tombs));
+        const notes = live.map(({ id, x, y, text, uid, at, tat, pat, made, from }) => {
+          const source = wireFrom(from);
+          return { id, x, y, text, uid, at,
+          ...(Number.isSafeInteger(tat) && { tat }), ...(Number.isSafeInteger(pat) && { pat }), ...(made && { made }), ...(source && { from: source }) };
+        });
+        const acked = readAcked();
+        return { notes, tombs, trash: readTrash(), uidDeletes: true,
+          ...(acked && { acked: { doc: acked.doc, uids: notes.filter((note) => acked.at[note.uid] === note.at).map((note) => note.uid) } }) };
       });
       const reply = await callApi('sync', pin, sent);
+      if (receivingPair || pin !== getPin()) {
+        syncAgain = true;
+        return;
+      }
       if (reply.error === 'unauthorized') {
-        setChip('pin', '合言葉が違います');
+        showReconnect();
         return;
       }
       // 置き場が断った（2万字を超える付箋）。本文は端末に残し、同期済みとは出さない
@@ -1491,18 +2266,58 @@
         return;
       }
       if (reply.error || !Array.isArray(reply.notes)) throw new Error(String(reply.error || '形式'));
-      await withNotesWrite(() => {
+      const applied = await withNotesWrite(() => {
+        if (receivingPair || pin !== getPin()) return null;
+        const before = readAcked();
+        // 受け取り済みの版が別タブで進んだときは、置き場の印が無かった古い返事も含めて読み直す。
+        if (before && (before.doc === reply.doc ? before.rev > reply.rev : before.doc !== sent.acked?.doc)) {
+          return false;
+        }
+        markStoredNotes();
         const local = readTombs();
-        const remoteTombs = reply.tombs && typeof reply.tombs === 'object' && !Array.isArray(reply.tombs) ? reply.tombs : {};
-        applyMerged(mergeMemo({ notes: storedList(), tombs: local }, { notes: reply.notes, tombs: remoteTombs }));
-        // 送った消した記録は置き場が受け取った。置き場の返事に無い記録（置き場で期限が切れた）は端末も捨て、送った後に増えた記録は残す
-        const tombs = { ...remoteTombs };
-        for (const [uid, time] of Object.entries(local)) if (sent.tombs[uid] !== time) tombs[uid] = Math.max(time, tombs[uid] ?? 0);
-        saveTombs(tombs);
+        const received = reply.tombs && typeof reply.tombs === 'object' && !Array.isArray(reply.tombs) ? reply.tombs : {};
+        const tombs = Object.fromEntries(Object.entries(received).filter(([uid]) => isUidTomb(uid)));
+        const current = storedList();
+        const sentVersions = new Map(sent.notes.map(({ uid, at }) => [uid, at]));
+        const sentTrash = new Set(sent.trash.map(trashKeyOf));
+        const pending = current.some((note) => !isStoredDeleted(note, local) && sentVersions.get(note.uid) !== note.at)
+          || Object.entries(local).some(([uid, at]) => sent.tombs[uid] !== at)
+          || readTrash().some((entry) => !sentTrash.has(trashKeyOf(entry)));
+        const merged = mergeMemo({ notes: current, tombs: local }, { notes: reply.notes, tombs });
+        for (const [uid, time] of Object.entries(local)) {
+          if (sent.tombs[uid] !== time) tombs[uid] = Math.max(time, tombs[uid] ?? 0);
+        }
+        applyMerged({ ...merged, tombs });
+        if (pending) syncAgain = true;
         // 置き場が受け取った控えだけを端末から外す（受け取られなかった控えは次の同期で送り直す）
         const taken = new Set(Array.isArray(reply.trashed) ? reply.trashed : []);
         saveTrash(readTrash().filter((entry) => !taken.has(trashKeyOf(entry))));
+        saveAcked(reply);
+        return true;
       });
+      if (applied === null) {
+        syncAgain = true;
+        return;
+      }
+      if (!applied) {
+        if (Number.isSafeInteger(reply.rev) && reply.rev > staleRev) {
+          staleRev = reply.rev;
+          staleRetries = 0;
+          syncNeedsRecovery = false;
+        }
+        if (staleRetries < 3) {
+          staleRetries++;
+          syncAgain = true;
+          setChip('busy', '同期中…');
+        } else {
+          syncNeedsRecovery = true;
+          setChip('error', '同期の復旧が必要です');
+        }
+        return;
+      }
+      staleRev = -Infinity;
+      staleRetries = 0;
+      syncNeedsRecovery = false;
       if (pointers.size) refreshAfterGesture = true;
       else restore();
       // 送ったのに置き場が受け取らなかった控えは端末に残る。同期済みとは出さず、再送しても置けない理由（2万字超・置き場の満杯）を分けて出す
@@ -1511,14 +2326,16 @@
       if (left.length) {
         const tooLong = left.filter((entry) => entry.text.length > trashMaxChars).length;
         const full = left.length - tooLong;
-        setChip('error', [...(tooLong ? ['2万字を超える控え ' + tooLong + ' 件は置き場に置けず'] : []),
-          ...(full ? ['控え ' + full + ' 件は置き場が満杯で'] : [])].join('、') + '端末だけに残っています');
+        setChip('error', [...(tooLong ? ['2万字を超える控え' + tooLong + '件は置き場に置けず'] : []),
+          ...(full ? ['控え' + full + '件は置き場が満杯で'] : [])].join('、') + '端末だけに残っています');
         return;
       }
+      if (syncAgain) return;
       const now = new Date();
-      setChip('ok', '同期済み ' + String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0'));
+      setChip('ok', '同期済み（' + String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0') + '）');
     } catch {
-      setChip('error', '同期できません（押して再試行）');
+      if (pin !== getPin()) syncAgain = true;
+      else if (!receivingPair) setChip('error', '同期できません（押して再試行）');
     } finally {
       syncing = false;
       if (syncAgain) {
@@ -1527,41 +2344,101 @@
       }
     }
   }
-  if (apiUrl) {
-    // 設定のリンク（…/#k=合言葉）で開いたら、合言葉を端末に保存してアドレスから外す
-    const match = /(?:^#|&)k=([^&]+)/.exec(location.hash);
-    if (match) {
-      try { localStorage.setItem(pinKey, decodeURIComponent(match[1])); } catch { /* 保存できなければ手で入れる */ }
-      history.replaceState(null, '', location.pathname + location.search);
+  function takeHash(name) {
+    const params = new URLSearchParams(location.hash.slice(1));
+    const value = params.get(name);
+    if (value === null) return null;
+    params.delete(name);
+    const rest = params.toString();
+    history.replaceState(null, '', location.pathname + location.search + (rest ? '#' + rest : ''));
+    return value;
+  }
+  async function receivePair(value) {
+    receivingPair = true;
+    setChip('busy', 'QRでつないでいます…');
+    let failed = false;
+    try {
+      if (!/^[0-9a-f]{32}$/.test(value)) throw new Error('QRの形式');
+      const bytes = Uint8Array.from(value.match(/../g), (hex) => parseInt(hex, 16));
+      const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+      const id = Array.from(digest, (byte) => byte.toString(16).padStart(2, '0')).join('');
+      const reply = await callApi('redeemPair', id, {});
+      if (typeof reply.sealed !== 'string') throw new Error('QRの期限');
+      const sealed = Uint8Array.from(atob(reply.sealed), (char) => char.charCodeAt(0));
+      const key = await crypto.subtle.importKey('raw', bytes, 'AES-GCM', false, ['decrypt']);
+      const decoded = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: sealed.slice(0, 12) }, key, sealed.slice(12));
+      const pin = new TextDecoder().decode(decoded);
+      if (!pin) throw new Error('接続情報が空です');
+      localStorage.setItem(pinKey, pin);
+    } catch {
+      failed = true;
     }
+    receivingPair = false;
+    if (receivePairFromHash()) return;
+    if (failed) {
+      if (!refreshConnection() || needsPin) showReconnect();
+      else if (syncNeedsRecovery) setChip('error', '同期の復旧が必要です');
+      else scheduleSync(0);
+      element('reconnect-error').textContent = 'このQRではつなげませんでした。PCで新しいQRを表示してください。';
+      if (!reconnect.open) reconnect.showModal();
+      return;
+    }
+    observedPin = getPin();
+    connectionReady();
+    await syncNow();
+  }
+  function receivePairFromHash() {
+    if (receivingPair) return false;
+    const pair = takeHash('pair');
+    if (pair === null) return false;
+    void receivePair(pair);
+    return true;
+  }
+  function receivePinFromHash() {
+    const pin = takeHash('k');
+    if (pin) {
+      try { localStorage.setItem(pinKey, pin); } catch { /* 保存先を使えなければ手順を表示する */ }
+    }
+    return Boolean(pin);
+  }
+  if (apiUrl) {
+    receivePinFromHash();
     syncChip.addEventListener('click', () => {
-      if (!getPin() || syncChip.dataset.state === 'pin') {
-        pinInput.value = '';
-        pinDialog.showModal();
-      } else {
-        void syncNow();
-      }
+      if (!refreshConnection() || needsPin) reconnect.showModal();
+      else void syncNow();
     });
-    element('pin-cancel').addEventListener('click', () => pinDialog.close());
-    element('pin-form').addEventListener('submit', (event) => {
-      event.preventDefault();
-      const value = pinInput.value.trim();
-      if (!value) return;
-      try { localStorage.setItem(pinKey, value); } catch { /* 下で同期できないと出る */ }
-      pinDialog.close();
-      void syncNow();
+    window.addEventListener('hashchange', () => {
+      const hasPin = receivePinFromHash();
+      if (!receivePairFromHash() && hasPin) scheduleSync(0);
+      void importFromHash();
+    });
+    window.addEventListener('storage', (event) => {
+      if (event.storageArea === localStorage && (event.key === pinKey || event.key === null)) scheduleSync(0);
     });
     document.addEventListener('visibilitychange', () => { if (!document.hidden) scheduleSync(300); });
+    window.addEventListener('pageshow', (event) => { if (event.persisted) scheduleSync(300); });
     setInterval(() => { if (!document.hidden) scheduleSync(0); }, 90_000);
-    setChip(getPin() ? 'busy' : 'pin', getPin() ? '同期中…' : '合言葉を入れる');
+    if (!receivePairFromHash()) refreshConnection();
+    if (typeof bindSetupQr === 'function') {
+      const phoneSetup = element('phone-setup');
+      const resetQr = bindSetupQr({
+        issue: element('issue-qr'), canvas: element('setup-qr'), state: element('qr-state'),
+        appUrl: newAppUrl, getPin: () => needsPin || receivingPair ? '' : getPin(), callApi,
+      });
+      const showPhoneSetup = () => {
+        if (refreshConnection() && !needsPin && !receivingPair && !phoneSetup.open) phoneSetup.showModal();
+      };
+      phoneSetup.addEventListener('close', resetQr);
+      connectPhone.addEventListener('click', showPhoneSetup);
+      if (new URLSearchParams(location.search).get('connect') === 'phone') showPhoneSetup();
+    }
   }
 
   // ---- 旧い入れ方（Artifact）の付箋を、新しいアプリへ移す（付箋の本文と位置をアドレスの #import= に載せて開く） ----
-  const newAppUrl = 'https://nanacorobi915.github.io/memo/';
   const toBase64Url = (text) => btoa(unescape(encodeURIComponent(text))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   const fromBase64Url = (text) => decodeURIComponent(escape(atob(text.replace(/-/g, '+').replace(/_/g, '/'))));
   function offerMigration() {
-    if (apiUrl || !notes.length) return;
+    if (apiUrl || window.MEMO_PREVIEW || !notes.length) return;
     syncChip.hidden = false;
     syncChip.dataset.state = 'pin';
     syncChip.textContent = '新しいアプリへ移す';
@@ -1572,14 +2449,13 @@
   }
   // 新しいアプリ側: 届いた付箋を足す。同じ本文の付箋が既にあれば足さない（押し直しても増えない）
   async function importFromHash() {
-    const match = /(?:^#|&)import=([^&]+)/.exec(location.hash);
-    if (!match) return;
-    history.replaceState(null, '', location.pathname + location.search);
+    const value = takeHash('import');
+    if (value === null) return;
     let incoming;
     try {
-      incoming = JSON.parse(fromBase64Url(match[1]));
+      incoming = JSON.parse(fromBase64Url(value));
     } catch {
-      storageStatus.textContent = '移す付箋を読み込めませんでした';
+      showStorageStatus('移す付箋を読み込めませんでした');
       return;
     }
     if (!Array.isArray(incoming)) return;
@@ -1600,34 +2476,67 @@
       });
       restore();
     } catch {
-      storageStatus.textContent = '移す付箋を保存できませんでした';
+      showStorageStatus('移す付箋を保存できませんでした');
     }
   }
 
+  for (const [color, name] of colorNames.entries()) {
+    const swatch = document.createElement('button');
+    swatch.type = 'button';
+    swatch.className = 'plate swatch';
+    swatch.dataset.color = color;
+    swatch.setAttribute('aria-label', name);
+    swatch.setAttribute('aria-pressed', 'false');
+    swatch.append(element('check-icon').content.cloneNode(true));
+    palette.append(swatch);
+  }
   restore();
   paintCamera();
   offerMigration();
+  const recover = typeof navigator.locks?.request === 'function' ? withNotesWrite((changed) => changed).then((changed) => {
+    if (!changed && !legacyPending) return;
+    const hadNotes = notes.length > 0;
+    if (pointers.size) refreshAfterGesture = true;
+    else restore();
+    if (!hadNotes) offerMigration();
+  }).catch(() => { showStorageStatus('端末の付箋を引き継げませんでした。開き直すと再試行します。'); }) : Promise.resolve();
+  void recover.then(() => {
+    element('loading').hidden = true;
+    emptyBoard.hidden = notes.length > 0;
+  });
   if (apiUrl) void importFromHash();
   if (apiUrl) scheduleSync(300);
 
   // 新しい版が届くとページが読み直される。書きかけの付箋と見ていた場所を持ち越す（Artifact の claude.hot）
   const hot = window.claude?.hot;
+  // ページが生きているあいだ持ち続ける鍵（ページが捨てられると外れる）
+  if (typeof navigator.locks?.request === 'function') navigator.locks.request(draftKey + ':' + draftOwner, () => new Promise(() => {})).catch(() => {});
   if (hot?.snapshot && hot?.ready) {
     hot.snapshot(() => ({
       camera: { x: camera.x, y: camera.y, scale: camera.scale },
       // 閉じる途中（保存の直後）は持ち越さない。持ち越すと保存した付箋と書きかけで 2 枚になる。
-      // 開いたときの本文と付箋の由来も持ち越し、別の窓で本文が変わっていれば保存で警告する
+      // 開いたときの本文と付箋の由来も持ち越して、別の窓での更新を見分ける
       draft: editor.open && !closing
-        ? { id: editingId, text: textarea.value, editingText, editingNote } : null,
+        ? { id: editingId, text: textarea.value, editingText, editingNote, key: editingDraft, conflicted } : null,
     }));
-    hot.ready((data) => {
+    hot.ready(async (data) => {
       const saved = data?.camera;
       if (saved && [saved.x, saved.y, saved.scale].every(Number.isFinite)) {
         camera = { x: saved.x, y: saved.y, scale: limitZoom(saved.scale) };
         paintCamera();
       }
       const draft = data?.draft;
+      if (!draft) void reopenDraft(recover);
       if (draft && typeof draft.text === 'string') {
+        const storedDraft = () => readDrafts()?.some(({ key }) => key === draft.key);
+        const wasStored = storedDraft() === true;
+        await recover;
+        // 復旧を待つあいだに開いた付箋の欄には、書きかけを入れない。閉じるのを待ってから開く
+        while (editor.open || closing) {
+          if (draft.key && editingDraft === draft.key) return;
+          await new Promise((resolve) => editor.addEventListener('close', resolve, { once: true }));
+        }
+        if (wasStored && storedDraft() === false) return;
         if (draft.editingNote) {
           // 開いていた付箋を由来ごと引き直す（IDだけで引くと別の付箋に書きかけが入る）
           const current = findSame(notes, draft.editingNote);
@@ -1641,8 +2550,13 @@
           if (!editor.open) return;
         }
         textarea.value = draft.text;
+        if (draft.conflicted === true) showConflict('別のタブで本文が更新されました。' + conflictDraftNotice);
+        // 前のページの控えを引き継ぐ（残すと、保存したあとに同じ字がもう一度出る）
+        editingDraft = draft.key ?? editingDraft;
       }
     });
+  } else {
+    void reopenDraft(recover);
   }
 })();
   </script>
