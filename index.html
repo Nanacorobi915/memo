@@ -488,16 +488,29 @@ function setupQr(text) {
 function bindSetupQr({ issue, canvas, state, appUrl, getPin, callApi }) {
   const hex = (bytes) => Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
   const ttl = 120_000;
-  let expiry;
+  let expiryTimer;
+  let expiresAt = null;
   let generation = 0;
   function clearQr() {
     generation++;
-    clearTimeout(expiry);
+    clearTimeout(expiryTimer);
+    expiresAt = null;
     canvas.hidden = true;
     canvas.width = 0;
     state.textContent = '';
     issue.disabled = false;
   }
+  function expire(attempt) {
+    if (attempt !== generation) return;
+    clearQr();
+    state.textContent = 'QRの期限が切れました。「QRを表示」を押すと新しいQRが出ます。';
+  }
+  function checkVisibleExpiry() {
+    if (!document.hidden && expiresAt !== null && Date.now() >= expiresAt) expire(generation);
+  }
+  document.addEventListener('visibilitychange', checkVisibleExpiry);
+  window.addEventListener('pageshow', checkVisibleExpiry);
+
   issue.addEventListener('click', async () => {
     clearQr();
     const attempt = generation;
@@ -505,7 +518,7 @@ function bindSetupQr({ issue, canvas, state, appUrl, getPin, callApi }) {
     if (!pin) return;
     issue.disabled = true;
     state.textContent = 'QRを用意しています…';
-    const started = performance.now();
+    const deadline = Date.now() + ttl;
     try {
       const key = crypto.getRandomValues(new Uint8Array(16));
       const iv = crypto.getRandomValues(new Uint8Array(12));
@@ -517,13 +530,9 @@ function bindSetupQr({ issue, canvas, state, appUrl, getPin, callApi }) {
       const reply = await callApi('issuePair', pin, { id, sealed: btoa(String.fromCharCode(...iv, ...sealed)) });
       if (attempt !== generation) return;
       if (reply.ok !== true || getPin() !== pin) throw new Error('QRを発行できませんでした');
-      const remaining = ttl - (performance.now() - started);
-      const expire = () => {
-        clearQr();
-        state.textContent = 'QRの期限が切れました。「QRを表示」を押すと新しいQRが出ます。';
-      };
+      const remaining = deadline - Date.now();
       if (remaining <= 0) {
-        expire();
+        expire(attempt);
         return;
       }
       const app = new URL(appUrl);
@@ -537,7 +546,8 @@ function bindSetupQr({ issue, canvas, state, appUrl, getPin, callApi }) {
       rows.forEach((row, y) => row.forEach((dark, x) => { if (dark) context.fillRect(x + 4, y + 4, 1, 1); }));
       canvas.hidden = false;
       state.textContent = 'スマホのカメラでQRを読み取ってください。';
-      expiry = setTimeout(expire, remaining);
+      expiresAt = deadline;
+      expiryTimer = setTimeout(() => expire(attempt), remaining);
     } catch {
       if (attempt === generation) state.textContent = 'QRを表示できませんでした。接続を確かめて、もう一度押してください。';
     } finally {
@@ -780,10 +790,10 @@ function bindSetupQr({ issue, canvas, state, appUrl, getPin, callApi }) {
       return {};
     }
   }
-  const readTombs = () => Object.fromEntries(Object.entries(readTimes(tombKey)).filter(([uid]) => isUidTomb(uid)));
+  const readTombs = () => filterUidTombs(Object.fromEntries(Object.entries(readTimes(tombKey)).filter(([, time]) => Number.isFinite(time))));
   // 変わったときだけ書く（満杯の端末に新しいキーを足さない）。書けなければ投げる
   function saveTimes(key, tombs) {
-    const kept = {};
+    const kept = Object.create(null);
     for (const [uid, time] of Object.entries(tombs)) if (Number.isFinite(time)) kept[uid] = time;
     saveRecords(key, kept);
   }
@@ -822,8 +832,13 @@ function bindSetupQr({ issue, canvas, state, appUrl, getPin, callApi }) {
   // 前の版のタブが「この端末の旧案」と見分けられる削除のキー
   const legacySourceKey = ({ theme, id, text }) => sourceDeletePrefix + conflictUid({ uid: deviceId() + ':' + theme + ':' + id, text }, 0);
   const isUidTomb = (uid) => !uid.startsWith(sourceDeletePrefix) && !uid.startsWith('received:' + sourceDeletePrefix);
+  function filterUidTombs(records) {
+    const tombs = Object.create(null);
+    for (const [uid, at] of Object.entries(records)) if (isUidTomb(uid)) tombs[uid] = at;
+    return tombs;
+  }
   function legacyUidTombs(records) {
-    const out = {};
+    const out = Object.create(null);
     for (const record of Object.values(records ?? {})) {
       if (typeof record?.uid === 'string' && isUidTomb(record.uid) && Number.isSafeInteger(record.at)) {
         out[record.uid] = Math.max(out[record.uid] ?? 0, record.at);
@@ -937,8 +952,7 @@ function bindSetupQr({ issue, canvas, state, appUrl, getPin, callApi }) {
     for (const note of list) {
       for (const key of ['at', 'tat', 'pat']) if (Number.isSafeInteger(note?.[key])) seen = Math.max(seen, note[key]);
     }
-    for (const record of Object.values(tombs)) {
-      const time = typeof record === 'number' ? record : record.at;
+    for (const time of Object.values(tombs)) {
       if (Number.isFinite(time)) seen = Math.max(seen, time);
     }
     return Math.max(Date.now(), Math.floor(seen) + 1);
@@ -1063,7 +1077,7 @@ function bindSetupQr({ issue, canvas, state, appUrl, getPin, callApi }) {
       });
     const localNotes = identify(local, backup);
     const backupNotes = identify(backup, local);
-    const tombs = { ...local.tombs };
+    const tombs = Object.assign(Object.create(null), local.tombs);
     // 取り込み元のない旧形式で採番前に消した記録は、控えにだけ UID がある従来の形式にも適用する。
     for (const note of [...localNotes, ...backupNotes]) {
       if (note.from) continue;
@@ -1203,6 +1217,7 @@ function bindSetupQr({ issue, canvas, state, appUrl, getPin, callApi }) {
   const home = { x: 24, y: 108, scale: 1 };
   let camera = home;
   let frame = 0;
+  let flightDestination = null;
   let coverageScale = 1;
 
   function paintCamera() {
@@ -1225,6 +1240,14 @@ function bindSetupQr({ issue, canvas, state, appUrl, getPin, callApi }) {
   function stopFlight() {
     cancelAnimationFrame(frame);
     frame = 0;
+    flightDestination = null;
+  }
+
+  function finishFlight() {
+    if (!flightDestination) return;
+    camera = flightDestination;
+    stopFlight();
+    paintCamera();
   }
 
   const center = () => ({ x: board.clientWidth / 2, y: board.clientHeight / 2 });
@@ -1249,15 +1272,19 @@ function bindSetupQr({ issue, canvas, state, appUrl, getPin, callApi }) {
       y: point.y - (note.y + note.height / 2) * scale,
       scale,
     };
+    flightDestination = destination;
     if (reduceMotion.matches) {
-      camera = destination;
-      paintCamera();
+      finishFlight();
       return;
     }
     const origin = camera;
     const started = performance.now();
     function step(time) {
       const progress = Math.min(1, (time - started) / 190);
+      if (progress === 1) {
+        finishFlight();
+        return;
+      }
       const t = (1 - Math.cos(Math.PI * progress)) / 2;
       camera = {
         x: origin.x + (destination.x - origin.x) * t,
@@ -1265,10 +1292,13 @@ function bindSetupQr({ issue, canvas, state, appUrl, getPin, callApi }) {
         scale: origin.scale + (destination.scale - origin.scale) * t,
       };
       paintCamera();
-      frame = progress < 1 ? requestAnimationFrame(step) : 0;
+      frame = requestAnimationFrame(step);
     }
     frame = requestAnimationFrame(step);
   }
+  reduceMotion.addEventListener?.('change', () => {
+    if (reduceMotion.matches) finishFlight();
+  });
 
   const cardFor = (id) => world.querySelector('[data-note-id="' + id + '"]');
 
@@ -1905,6 +1935,7 @@ function bindSetupQr({ issue, canvas, state, appUrl, getPin, callApi }) {
     };
     viewport.addEventListener('resize', fitDialog);
     viewport.addEventListener('scroll', fitDialog);
+    fitDialog();
   }
 
   // ---- 削除（間違えて消さない確かめ・元に戻すは 1 回） ----------------------------------
@@ -2050,7 +2081,7 @@ function bindSetupQr({ issue, canvas, state, appUrl, getPin, callApi }) {
     return !knownFrom(from) && knownFrom(other) && from.theme === other.theme && from.id === other.id && from.text === other.text ? other : from;
   };
   function mergeMemo(a, b) {
-    const tombs = {};
+    const tombs = Object.create(null);
     for (const side of [a, b]) {
       for (const uid of Object.keys(side.tombs || {})) tombs[uid] = Math.max(tombs[uid] || 0, side.tombs[uid]);
     }
@@ -2099,8 +2130,8 @@ function bindSetupQr({ issue, canvas, state, appUrl, getPin, callApi }) {
   function conflictUid(note, tat) {
     const key = JSON.stringify([note.uid, tat, note.text]);
     // FNV-1a 128ビットで、元の uid の長さにかかわらず 80 文字以内の uid を作る。
-    let hash = 0x6c62272e07bb014262b821756295c58dn;
-    const prime = 0x1000000000000000000013bn;
+    let hash = BigInt('0x6c62272e07bb014262b821756295c58d');
+    const prime = BigInt('0x1000000000000000000013b');
     for (let i = 0; i < key.length; i++) {
       const unit = key.charCodeAt(i);
       hash = BigInt.asUintN(128, (hash ^ BigInt(unit & 0xff)) * prime);
@@ -2276,7 +2307,7 @@ function bindSetupQr({ issue, canvas, state, appUrl, getPin, callApi }) {
         markStoredNotes();
         const local = readTombs();
         const received = reply.tombs && typeof reply.tombs === 'object' && !Array.isArray(reply.tombs) ? reply.tombs : {};
-        const tombs = Object.fromEntries(Object.entries(received).filter(([uid]) => isUidTomb(uid)));
+        const tombs = filterUidTombs(received);
         const current = storedList();
         const sentVersions = new Map(sent.notes.map(({ uid, at }) => [uid, at]));
         const sentTrash = new Set(sent.trash.map(trashKeyOf));
@@ -2357,13 +2388,15 @@ function bindSetupQr({ issue, canvas, state, appUrl, getPin, callApi }) {
     receivingPair = true;
     setChip('busy', 'QRでつないでいます…');
     let failed = false;
+    let expired = false;
     try {
       if (!/^[0-9a-f]{32}$/.test(value)) throw new Error('QRの形式');
       const bytes = Uint8Array.from(value.match(/../g), (hex) => parseInt(hex, 16));
       const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
       const id = Array.from(digest, (byte) => byte.toString(16).padStart(2, '0')).join('');
       const reply = await callApi('redeemPair', id, {});
-      if (typeof reply.sealed !== 'string') throw new Error('QRの期限');
+      expired = reply.error === 'pair_expired';
+      if (typeof reply.sealed !== 'string') throw new Error('QRの中身');
       const sealed = Uint8Array.from(atob(reply.sealed), (char) => char.charCodeAt(0));
       const key = await crypto.subtle.importKey('raw', bytes, 'AES-GCM', false, ['decrypt']);
       const decoded = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: sealed.slice(0, 12) }, key, sealed.slice(12));
@@ -2379,7 +2412,9 @@ function bindSetupQr({ issue, canvas, state, appUrl, getPin, callApi }) {
       if (!refreshConnection() || needsPin) showReconnect();
       else if (syncNeedsRecovery) setChip('error', '同期の復旧が必要です');
       else scheduleSync(0);
-      element('reconnect-error').textContent = 'このQRではつなげませんでした。PCで新しいQRを表示してください。';
+      element('reconnect-error').textContent = expired
+        ? 'このQRは期限切れか使用済みです。PCの付箋で「QRを表示」を押し、新しいQRを読み取ってください。'
+        : 'このQRではつなげませんでした。PCで新しいQRを表示してください。';
       if (!reconnect.open) reconnect.showModal();
       return;
     }

@@ -1,5 +1,5 @@
 // 付箋メモの Service Worker。ネットが先・4 秒返らない/圏外なら控え（古い画面を出し続けない）。
-const cacheName = 'memo-pwa-7ce9b40ed2';
+const cacheName = 'memo-pwa-5bdbcb079a';
 const shell = ['./index.html', './manifest.json', './icon-180.png', './icon-192.png', './icon-512.png'];
 const scope = self.registration.scope;
 const page = new URL('./index.html', scope).href;
@@ -7,6 +7,25 @@ const assets = new Map(shell.map((file) => [new URL(file, scope).href, { saved: 
 const waitMs = 4000;
 const putWaitMs = 1000;
 let requestOrder = 0;
+
+async function fetchWithTimeout(target, cache) {
+  const controller = new AbortController();
+  let settled = false;
+  // 控えの無い端末では切らない（遅い回線でも、届けば開ける）
+  const timer = setTimeout(async () => {
+    const kept = await cache?.match(target).catch(() => undefined);
+    if (kept && !settled) controller.abort();
+  }, waitMs);
+  try {
+    const net = await fetch(target, { cache: 'no-cache', signal: controller.signal });
+    // 見出しだけ届いて本文が止まる回線でも控えへ移れるよう、本文が届き切るまで期限を外さない
+    if (net.ok) await net.clone().arrayBuffer();
+    return net;
+  } finally {
+    settled = true;
+    clearTimeout(timer);
+  }
+}
 
 self.addEventListener('install', (event) => {
   event.waitUntil(caches.open(cacheName).then((cache) => cache.addAll(shell.map((file) => new Request(new URL(file, scope), { cache: 'reload' }))))
@@ -30,10 +49,7 @@ self.addEventListener('fetch', (event) => {
     // 控えの棚が開けない・書けない（端末の空きが無い）ときも、届いた新しい画面はそのまま出す
     const cache = await caches.open(cacheName).catch(() => null);
     try {
-      const net = await Promise.race([
-        fetch(target, { cache: 'no-cache' }),
-        new Promise((_, reject) => setTimeout(() => reject(new Error('遅い')), waitMs)),
-      ]);
+      const net = await fetchWithTimeout(target, cache);
       if (net.ok) {
         if (cache) {
           // 同じ控えへの書き込みを一つずつ行い、保存済みの要求順と比べる。
