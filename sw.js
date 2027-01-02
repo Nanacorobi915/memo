@@ -1,11 +1,13 @@
 // 付箋メモの Service Worker。ネットが先・4 秒返らない/圏外なら控え（古い画面を出し続けない）。
-const cacheName = 'memo-pwa-c96ceab379';
+const cacheName = 'memo-pwa-ae4463ce78';
 const shell = ['./index.html', './manifest.json', './icon-180.png', './icon-192.png', './icon-512.png'];
+const font = './fonts/CorporateLogoB.woff2';
 const scope = self.registration.scope;
 const page = new URL('./index.html', scope).href;
-const assets = new Map(shell.map((file) => [new URL(file, scope).href, { saved: 0, writing: Promise.resolve() }]));
+const assets = new Map([...shell, font].map((file) => [new URL(file, scope).href, { saved: 0, writing: Promise.resolve() }]));
 const waitMs = 4000;
 const putWaitMs = 1000;
+const fontWaitMs = 8000;
 let requestOrder = 0;
 
 async function fetchWithTimeout(target, cache) {
@@ -28,8 +30,16 @@ async function fetchWithTimeout(target, cache) {
 }
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(cacheName).then((cache) => cache.addAll(shell.map((file) => new Request(new URL(file, scope), { cache: 'reload' }))))
-    .then(() => self.skipWaiting()));
+  event.waitUntil((async () => {
+    const cache = await caches.open(cacheName);
+    await cache.addAll(shell.map((file) => new Request(new URL(file, scope), { cache: 'reload' })));
+    await self.skipWaiting();
+    // 書体は大きい。控えられなくても、返事が無いままでも、画面の控えと新しい版への切り替えは止めない（書体は次に画面を開いた時にも控える）
+    const fontSaved = cache.add(new Request(new URL(font, scope), { cache: 'no-cache' })).catch(() => {});
+    let timer;
+    await Promise.race([fontSaved, new Promise((done) => { timer = setTimeout(done, fontWaitMs); })]);
+    clearTimeout(timer);
+  })());
 });
 self.addEventListener('activate', (event) => {
   event.waitUntil((async () => {

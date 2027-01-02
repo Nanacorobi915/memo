@@ -13,14 +13,21 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <style>
+    /* 太さは1つだけ。全部の太さに当てて、ブラウザに重ねて太らせない。届くまでは次の書体で出す。 */
+    @font-face {
+      font-family: "Corporate Logo B";
+      src: url("fonts/CorporateLogoB.woff2") format("woff2");
+      font-weight: 100 900;
+      font-display: swap;
+    }
     *, *::before, *::after { box-sizing: border-box; }
     :root {
       color-scheme: dark;
-      font-family: system-ui, "Yu Gothic", Meiryo, sans-serif;
+      font-family: "Corporate Logo B", system-ui, "Yu Gothic", Meiryo, sans-serif;
       -webkit-text-size-adjust: 100%;
       text-size-adjust: 100%;
       --canvas: #101522;
-      --radius: 15px;
+      --radius: 18px;
       --spring: cubic-bezier(.22, 1.24, .36, 1);
       --settle: 180ms;
       --tap: 46px;
@@ -28,11 +35,11 @@
       --safe-bottom: env(safe-area-inset-bottom, 0px);
       --ink: #281a08;
       --yellow: #ffd071; --yellow-edge: #ffe1a0; --yellow-base: #a76a27;
-      --peach: #ffb48a; --peach-edge: #ffd0b3; --peach-base: #a9552c;
-      --pink: #ffa9c6; --pink-edge: #ffcbdd; --pink-base: #a8486e;
-      --lavender: #cdb5ff; --lavender-edge: #e3d5ff; --lavender-base: #6d4fb0;
-      --sky: #8fd3ff; --sky-edge: #bde5ff; --sky-base: #2f73a5;
-      --mint: #7cf0bf; --mint-edge: #b5f3d9; --mint-base: #2a8262;
+      --peach: #ffab7c; --peach-edge: #ffd0b3; --peach-base: #a9552c;
+      --pink: #ff9dc0; --pink-edge: #ffcbdd; --pink-base: #a8486e;
+      --lavender: #c6aaff; --lavender-edge: #e3d5ff; --lavender-base: #6d4fb0;
+      --sky: #80ccff; --sky-edge: #bde5ff; --sky-base: #2f73a5;
+      --mint: #73f3bc; --mint-edge: #b5f3d9; --mint-base: #2a8262;
       --rim: #6c7bb0;
       --face: #3c4773;
       --base: #20274a;
@@ -197,8 +204,8 @@
       display: block;
       white-space: pre;
       tab-size: 4;
-      font-size: 15px;
-      line-height: 1.65;
+      font-size: 16px;
+      line-height: 1.75;
       letter-spacing: .025em;
     }
     .note-writing::after { content: "\200b"; }
@@ -294,7 +301,7 @@
       overscroll-behavior: contain;
     }
     #legacy-trash-list { padding-inline-start: 20px; }
-    #legacy-trash-list pre { white-space: pre-wrap; overflow-wrap: anywhere; }
+    #legacy-trash-list pre { font: inherit; white-space: pre-wrap; overflow-wrap: anywhere; }
 
     #editor {
       opacity: 1;
@@ -370,9 +377,9 @@
     <div id="empty-board" class="board-hint" hidden>
       <svg class="empty-art" viewBox="0 0 100 82" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
         <rect x="15" y="13" width="50" height="51" rx="12" fill="#6d4fb0" stroke="#6d4fb0" transform="rotate(-12 40 39)"/>
-        <rect x="15" y="9" width="50" height="51" rx="12" fill="#cdb5ff" stroke="#e3d5ff" transform="rotate(-12 40 39)"/>
+        <rect x="15" y="9" width="50" height="51" rx="12" fill="#c6aaff" stroke="#e3d5ff" transform="rotate(-12 40 39)"/>
         <rect x="34" y="26" width="49" height="49" rx="12" fill="#2a8262" stroke="#2a8262" transform="rotate(10 59 49)"/>
-        <rect x="34" y="22" width="49" height="49" rx="12" fill="#7cf0bf" stroke="#b5f3d9" transform="rotate(10 59 49)"/>
+        <rect x="34" y="22" width="49" height="49" rx="12" fill="#73f3bc" stroke="#b5f3d9" transform="rotate(10 59 49)"/>
         <path d="M48 45h21m-10.5-10.5v21" stroke="#281a08"/>
         <path d="M78 9l4-5m7 12 5-2M12 67l-5 3" stroke="#ffd071"/>
       </svg>
@@ -2664,6 +2671,19 @@ function bindSetupQr({ issue, canvas, state, appUrl, getPin, callApi }) {
     element('loading').hidden = true;
     emptyBoard.hidden = notes.length > 0;
   });
+  // 書体はあとから届き、字の幅が変わる。届いたら測り直して重なりを解く（保存した位置は書き換えない）。届かなければ次の書体のまま
+  function refitNotes(faces) {
+    if (!faces.length) return;
+    if (pointers.size) {
+      refreshAfterGesture = true;
+      return;
+    }
+    try {
+      notes = readNotes();
+      renderNotes();
+    } catch { /* 読めない時の知らせは restore が出している */ }
+  }
+  document.fonts?.load('16px "Corporate Logo B"', 'あ').then(refitNotes).catch(() => {});
   if (apiUrl) void importFromHash();
   if (apiUrl) scheduleSync(300);
 
