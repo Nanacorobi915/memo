@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
   <title>付箋</title>
-  <meta name="claude:search" content="大きな暗いキャンバスに付箋を貼っていくメモの道具。付箋は重ならず、指で動かし、拡大と移動で見渡し、検索とダブルタップで編集する。ガラスのような濃い色の付箋に白い文字。">
+  <meta name="claude:search" content="大きな暗いキャンバスに付箋を貼っていくメモの道具。付箋は重ならず、指で動かし、拡大と移動で見渡し、ダブルタップで編集し、右下の＋の長押しで検索する。厚みのある明るい6色の付箋に濃い文字。">
   <meta name="theme-color" content="#0c1422">
   <link rel="manifest" href="manifest.json">
   <link rel="apple-touch-icon" href="icon-180.png">
@@ -20,29 +20,34 @@
       -webkit-text-size-adjust: 100%;
       text-size-adjust: 100%;
       --canvas: #101522;
-      --outline: #ffdd98;
       --radius: 15px;
       --spring: cubic-bezier(.22, 1.24, .36, 1);
       --settle: 180ms;
       --tap: 46px;
-      --mint: #204f46; --mint-edge: #51998b; --mint-base: #102c26;
-      --berry: #66304c; --berry-edge: #bb6e94; --berry-base: #391a2b;
-      --violet: #46386e; --violet-edge: #8a76ba; --violet-base: #2b2048;
-      --blue: #2c4977; --blue-edge: #648cc5; --blue-base: #1a2b49;
-      --teal: #265267; --teal-edge: #5b9bb0; --teal-base: #15313e;
-      --amber: #67412a; --amber-edge: #b58253; --amber-base: #3e2617;
-      --rim: #667696;
-      --face: #34435e;
-      --base: #202b40;
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+      --ink: #281a08;
+      --yellow: #ffd071; --yellow-edge: #ffe1a0; --yellow-base: #a76a27;
+      --peach: #ffb48a; --peach-edge: #ffd0b3; --peach-base: #a9552c;
+      --pink: #ffa9c6; --pink-edge: #ffcbdd; --pink-base: #a8486e;
+      --lavender: #cdb5ff; --lavender-edge: #e3d5ff; --lavender-base: #6d4fb0;
+      --sky: #8fd3ff; --sky-edge: #bde5ff; --sky-base: #2f73a5;
+      --mint: #7cf0bf; --mint-edge: #b5f3d9; --mint-base: #2a8262;
+      --rim: #6c7bb0;
+      --face: #3c4773;
+      --base: #20274a;
       --depth: 4px;
     }
     html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; }
-    body { color: #fff; background: var(--canvas); }
+    /* キーボードの上の見えている枠。visualViewport から fitView が書き換える。 */
+    body { --view-top: 0px; --view-height: 100%; --view-low: var(--safe-bottom); color: #fff; background: var(--canvas); }
     [hidden] { display: none !important; }
     button, input, textarea { font: inherit; color: inherit; }
     button, input { min-inline-size: var(--tap); min-block-size: var(--tap); }
     button { cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
-    :focus-visible { outline: 2px solid var(--outline); outline-offset: 3px; }
+    /* 入力欄は指で触っても :focus-visible になるので、キーボードで操作した印（data-keys）がある時だけ枠を出す。 */
+    :focus-visible { outline: none; }
+    [data-keys] :focus-visible { outline: 2px solid #ffffffb3; outline-offset: 3px; }
     .icon {
       display: block;
       width: 22px;
@@ -54,12 +59,12 @@
       stroke-linejoin: round;
     }
 
-    /* プラスボタンと同じ、光が上に当たる厚みのある面。 */
+    /* 光が上に当たる厚みのある面。 */
     .plate, .note, .result, #query, #memo-text {
       border: 1px solid var(--rim);
       border-radius: var(--radius);
-      background: linear-gradient(158deg, var(--face), color-mix(in srgb, var(--face) 76%, var(--base)));
-      box-shadow: inset 0 1px #ffffff29, 0 var(--depth) 0 var(--base), 0 10px 18px #07081080;
+      background: linear-gradient(158deg, var(--face), color-mix(in srgb, var(--face) 88%, var(--base)));
+      box-shadow: inset 0 1px #ffffff47, 0 var(--depth) 0 var(--base), 0 10px 18px #07081080;
     }
     button.plate, .note.is-pressed, .note.is-releasing, .result {
       transition: transform var(--settle) var(--spring);
@@ -96,44 +101,62 @@
         var(--canvas);
     }
     #board:active { cursor: grabbing; }
-    #board:focus-visible { outline-offset: -3px; }
+    [data-keys] #board:focus-visible { outline-offset: -3px; }
     #world { position: absolute; inset: 0; transform-origin: 0 0; will-change: transform; }
     #measure { position: absolute; inset: 0; visibility: hidden; pointer-events: none; }
 
+    /* ＋の長押しで開く検索。見えている枠の中だけに収め、結果が多い時は一覧の中で送る。 */
     .toolbar {
-      position: absolute;
-      z-index: 1;
-      top: max(14px, env(safe-area-inset-top));
+      --toolbar-gap: max(14px, var(--safe-top) + 6px);
+      position: fixed;
+      z-index: 4;
+      top: calc(var(--view-top) + var(--toolbar-gap));
       left: max(16px, env(safe-area-inset-left));
       right: max(16px, env(safe-area-inset-right));
+      display: flex;
+      flex-direction: column;
       max-width: 600px;
+      max-height: calc(var(--view-height) - var(--toolbar-gap) - var(--view-low) - 12px);
       margin-inline: auto;
+      pointer-events: none;
     }
-    .search-field { position: relative; }
+    .toolbar > * { pointer-events: auto; }
+    body:has(#search:not([hidden])) :is(#add, #notices) { visibility: hidden; }
+    .search-field { position: relative; flex: none; }
     .lens {
       position: absolute;
       top: 14px;
       left: 14px;
-      color: #ffdd98;
+      color: var(--yellow-base);
       pointer-events: none;
     }
     #query, #memo-text {
-      --rim: #596986;
-      --face: #222c43;
-      --base: #111725;
+      --rim: var(--yellow-edge);
+      --face: #fff4dc;
+      --base: var(--yellow-base);
       width: 100%;
-      background-clip: padding-box;
+      color: var(--ink);
+      color-scheme: light;
       font-size: 16px;
       line-height: 1.65;
     }
     #query { height: 50px; padding: 0 50px 0 46px; }
     #query::-webkit-search-cancel-button { appearance: none; }
-    #query::placeholder { color: #fff; opacity: .92; }
-    #query:focus-visible { outline-offset: -3px; }
-    #clear-query { position: absolute; top: 0; right: 0; display: grid; place-items: center; }
-    .search-field:has(#query:placeholder-shown) #clear-query { display: none; }
+    #query::placeholder { color: var(--ink); opacity: .72; }
+    #close-search {
+      position: absolute;
+      top: 2px;
+      right: 2px;
+      display: grid;
+      place-items: center;
+      padding: 0;
+      border: 0;
+      background: none;
+      color: var(--ink);
+    }
     #search-panel {
-      max-height: min(46dvh, 340px);
+      min-height: 0;
+      max-height: 340px;
       overflow: auto;
       overscroll-behavior: contain;
       margin-top: 10px;
@@ -155,11 +178,12 @@
     }
 
     [data-color="0"] { --face: var(--mint); --rim: var(--mint-edge); --base: var(--mint-base); }
-    [data-color="1"] { --face: var(--violet); --rim: var(--violet-edge); --base: var(--violet-base); }
-    [data-color="2"] { --face: var(--berry); --rim: var(--berry-edge); --base: var(--berry-base); }
-    [data-color="3"] { --face: var(--blue); --rim: var(--blue-edge); --base: var(--blue-base); }
-    [data-color="4"] { --face: var(--teal); --rim: var(--teal-edge); --base: var(--teal-base); }
-    [data-color="5"] { --face: var(--amber); --rim: var(--amber-edge); --base: var(--amber-base); }
+    [data-color="1"] { --face: var(--lavender); --rim: var(--lavender-edge); --base: var(--lavender-base); }
+    [data-color="2"] { --face: var(--pink); --rim: var(--pink-edge); --base: var(--pink-base); }
+    [data-color="3"] { --face: var(--sky); --rim: var(--sky-edge); --base: var(--sky-base); }
+    [data-color="4"] { --face: var(--peach); --rim: var(--peach-edge); --base: var(--peach-base); }
+    [data-color="5"] { --face: var(--yellow); --rim: var(--yellow-edge); --base: var(--yellow-base); }
+    .note, .result { color: var(--ink); }
     .note {
       position: absolute;
       width: max-content;
@@ -178,27 +202,37 @@
       letter-spacing: .025em;
     }
     .note-writing::after { content: "\200b"; }
-    .note.is-selected { outline: 2px solid var(--outline); outline-offset: 3px; }
+    /* 検索で飛んだ先は枠を出さず、着いた所で1回だけふくらむ。 */
+    .note.is-found { animation: found var(--settle) ease-in-out 190ms; }
+    @keyframes found { 50% { transform: scale(1.06); } }
     .note.is-moving { cursor: grabbing; z-index: 1; will-change: transform; transition: none; }
     .note.is-new { animation: attach var(--settle) ease-out both; }
     @keyframes attach { from { opacity: 0; transform: scale(.91); } }
 
+    /* 付箋と見分けがつくよう、＋だけは厚みの無い白い丸。長押しの邪魔になる iOS のメニューと文字の選択を止める。 */
     #add {
-      --face: #ffd071;
-      --rim: #ffe1a0;
-      --base: #a76a27;
-      --depth: 5px;
       position: absolute;
       z-index: 2;
       right: max(16px, env(safe-area-inset-right));
-      bottom: max(22px, calc(env(safe-area-inset-bottom) + 8px));
-      width: 58px;
-      height: 58px;
+      bottom: max(22px, var(--safe-bottom) + 8px);
+      width: 60px;
+      height: 60px;
       display: grid;
       place-items: center;
-      color: #281a08;
+      padding: 0;
+      border: 0;
+      border-radius: 50%;
+      background: #fff;
+      color: var(--ink);
+      transition: transform var(--settle) var(--spring);
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-touch-callout: none;
     }
-    #add .icon { width: 25px; height: 25px; }
+    #add:active { transform: scale(.92); }
+    #add.is-held { transform: scale(1.1); }
+    #add .icon { width: 26px; height: 26px; pointer-events: none; }
 
     .board-hint {
       position: absolute;
@@ -213,9 +247,10 @@
       color: #f7ebff;
     }
     .loading-mark {
-      --face: var(--violet);
-      --rim: var(--violet-edge);
-      --base: var(--violet-base);
+      --face: var(--lavender);
+      --rim: var(--lavender-edge);
+      --base: var(--lavender-base);
+      color: var(--ink);
       display: grid;
       place-items: center;
       width: 52px;
@@ -231,7 +266,7 @@
       z-index: 3;
       left: max(16px, env(safe-area-inset-left));
       right: max(88px, calc(env(safe-area-inset-right) + 72px));
-      bottom: max(22px, calc(env(safe-area-inset-bottom) + 8px));
+      bottom: max(22px, var(--safe-bottom) + 8px);
       max-width: 390px;
       display: grid;
       gap: 10px;
@@ -246,10 +281,13 @@
     #reconnect,
     #phone-setup,
     #editor {
-      --face: #282e47;
-      --base: #191d31;
+      --face: #303a63;
+      --base: #1a2040;
+      top: calc(var(--view-top) + var(--safe-top));
+      bottom: calc(100% - var(--view-top) - var(--view-height) + var(--view-low));
+      margin: auto;
       width: min(calc(100% - 24px), 480px);
-      max-height: min(calc(100% - 24px), var(--dialog-height, 100dvh));
+      max-height: calc(var(--view-height) - var(--safe-top) - var(--view-low) - 24px);
       color: #fff;
       padding: 14px;
       overflow: auto;
@@ -275,24 +313,24 @@
       #editor[open] { opacity: 0; transform: translateY(11px) scale(.96); }
       #editor[open]::backdrop { opacity: 0; }
     }
-    #memo-text {
-      display: block;
-      height: clamp(84px, 25dvh, 220px);
+    /* 高さが足りない時は入力欄だけが縮み、保存と削除は必ず見える所に残る。 */
+    #editor[open], #editor-form { display: flex; flex-direction: column; }
+    #editor-form { min-height: 0; }
+    #editor-form > * { flex: none; }
+    #editor-form > #memo-text {
+      flex: 0 1 clamp(84px, 25dvh, 220px);
+      min-height: 56px;
       resize: none;
       padding: 11px 12px;
       white-space: pre;
       overflow: auto;
     }
-    #palette { display: flex; flex-wrap: wrap; gap: 8px; margin: 13px 0; }
-    .swatch { display: grid; place-items: center; padding: 0; }
-    .swatch .icon { visibility: hidden; }
-    .swatch[aria-pressed="true"] { outline: 2px solid var(--outline); outline-offset: 1px; }
-    .swatch[aria-pressed="true"] .icon { visibility: visible; }
     .actions { display: flex; flex-wrap: wrap; justify-content: end; gap: 8px; margin-top: 12px; }
     .plain, .save { padding: 0 13px; font-size: 14px; font-weight: 700; }
-    .save { --face: var(--mint); --rim: var(--mint-edge); --base: var(--mint-base); }
-    .actions .danger { margin-right: auto; --face: var(--berry); --rim: var(--berry-edge); --base: var(--berry-base); }
-    .actions .danger[data-armed] { --face: #8d3654; --rim: #ea8cab; }
+    .plain { --face: #4b5789; --rim: #7d8cc4; --base: #262e57; }
+    .save { --face: var(--yellow); --rim: var(--yellow-edge); --base: var(--yellow-base); color: var(--ink); }
+    .actions .danger { margin-right: auto; --face: var(--pink); --rim: var(--pink-edge); --base: var(--pink-base); color: var(--ink); }
+    .actions .danger[data-armed] { --face: #ff8aa8; --rim: #fff; }
     #toast {
       display: flex;
       align-items: center;
@@ -307,11 +345,13 @@
       font-size: 13px;
       text-align: left;
     }
-    #sync-chip[data-state="error"], #sync-chip[data-state="pin"] { --rim: #b58253; }
+    #sync-chip[data-state="error"], #sync-chip[data-state="pin"] { --rim: var(--peach); }
     #sync-chip:disabled { opacity: 1; cursor: default; }
+    /* 明るい付箋に重なっても読めるよう、透けない暗い下地を敷く。 */
+    #sync-note { margin: 0; padding: 5px 8px; border-radius: 9px; background: var(--canvas); font-size: 12px; line-height: 1.5; color: #dbe2f8; }
     #setup-qr { display: block; width: min(100%, 246px); height: auto; margin: 12px auto; image-rendering: pixelated; }
     @media (max-width: 600px) {
-      #editor { margin: auto auto max(12px, env(safe-area-inset-bottom), var(--keyboard-offset, 0px)); }
+      #editor { margin-bottom: 12px; }
     }
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after, *::backdrop { animation-duration: .01ms !important; transition-duration: .01ms !important; }
@@ -329,20 +369,21 @@
     </div>
     <div id="empty-board" class="board-hint" hidden>
       <svg class="empty-art" viewBox="0 0 100 82" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <rect x="15" y="13" width="50" height="51" rx="12" fill="#20182f" stroke="#20182f" transform="rotate(-12 40 39)"/>
-        <rect x="15" y="9" width="50" height="51" rx="12" fill="#46386e" stroke="#8a76ba" transform="rotate(-12 40 39)"/>
-        <rect x="34" y="26" width="49" height="49" rx="12" fill="#102c26" stroke="#102c26" transform="rotate(10 59 49)"/>
-        <rect x="34" y="22" width="49" height="49" rx="12" fill="#204f46" stroke="#51998b" transform="rotate(10 59 49)"/>
-        <path d="M48 45h21m-10.5-10.5v21M78 9l4-5m7 12 5-2M12 67l-5 3" stroke="#ffdd98"/>
+        <rect x="15" y="13" width="50" height="51" rx="12" fill="#6d4fb0" stroke="#6d4fb0" transform="rotate(-12 40 39)"/>
+        <rect x="15" y="9" width="50" height="51" rx="12" fill="#cdb5ff" stroke="#e3d5ff" transform="rotate(-12 40 39)"/>
+        <rect x="34" y="26" width="49" height="49" rx="12" fill="#2a8262" stroke="#2a8262" transform="rotate(10 59 49)"/>
+        <rect x="34" y="22" width="49" height="49" rx="12" fill="#7cf0bf" stroke="#b5f3d9" transform="rotate(10 59 49)"/>
+        <path d="M48 45h21m-10.5-10.5v21" stroke="#281a08"/>
+        <path d="M78 9l4-5m7 12 5-2M12 67l-5 3" stroke="#ffd071"/>
       </svg>
-      右下の＋で、最初の付箋を書けます。
+      右下の＋で、最初の付箋を書けます。<br>＋の長押しで検索できます。
     </div>
   </main>
-  <header class="toolbar">
+  <header id="search" class="toolbar" role="search" hidden>
     <div class="search-field">
       <svg class="icon lens" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 4.5 4.5"/></svg>
       <input id="query" type="search" aria-label="付箋を検索" aria-controls="search-panel" placeholder="付箋を検索" autocomplete="off">
-      <button type="button" id="clear-query" class="plate" aria-label="検索を消す"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10m0-10L7 17"/></svg></button>
+      <button type="button" id="close-search" aria-label="検索を閉じる"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10m0-10L7 17"/></svg></button>
     </div>
     <div id="search-panel" class="plate" hidden>
       <p id="search-status" class="status" role="status"></p>
@@ -355,6 +396,7 @@
       <button type="button" id="legacy-trash-open" class="plate plain" hidden>ごみ箱</button>
     </div>
     <button type="button" id="sync-chip" class="plate" hidden></button>
+    <p id="sync-note" role="status" hidden></p>
     <button type="button" id="connect-phone" class="plate" aria-haspopup="dialog" hidden>スマホにつなぐ</button>
     <div id="toast" class="plate" role="status" hidden><span id="toast-text"></span><button type="button" id="toast-undo" class="plate save">元に戻す</button></div>
   </div>
@@ -378,13 +420,12 @@
       <button type="button" id="issue-qr" class="plate save">QRを表示</button>
     </form>
   </dialog>
-  <button type="button" id="add" class="plate" aria-label="付箋を追加">
+  <button type="button" id="add" aria-label="付箋を追加（長押しで検索）" aria-keyshortcuts="Shift+Enter">
     <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12h18M12 3v18"/></svg>
   </button>
   <dialog id="editor" class="plate" aria-label="付箋の入力">
     <form id="editor-form">
       <textarea id="memo-text" aria-label="メモの内容" wrap="off" autofocus></textarea>
-      <div id="palette" role="group" aria-label="付箋の色"></div>
       <p id="editor-error" class="status" role="alert"></p>
       <p id="draft-warning" class="status" role="alert"></p>
       <div class="actions">
@@ -394,7 +435,6 @@
       </div>
     </form>
   </dialog>
-  <template id="check-icon"><svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 12 4 4 8-8"/></svg></template>
   <script>window.MEMO_API_URL = "https://script.google.com/macros/s/AKfycbwP6-QTP6dWb417xJU4URLPU_kIYs5gSuyZT-u9a4Raz81S4Rr0rTnyYFAPHpLCKsa4-Q/exec";</script>
   <script data-memo-pair>
 function setupQr(text) {
@@ -585,6 +625,8 @@ function bindSetupQr({ issue, canvas, state, appUrl, getPin, callApi }) {
       done?.skipped ? '旧案のメモの一部を読み込めませんでした' : '',
       legacyPending ? '旧案の付箋をまだ引き継げていません。端末に空きができると引き継ぎます。' : ''].filter(Boolean).join(' ');
   }
+  const addButton = element('add');
+  const search = element('search');
   const query = element('query');
   const searchPanel = element('search-panel');
   const results = element('results');
@@ -592,22 +634,19 @@ function bindSetupQr({ issue, canvas, state, appUrl, getPin, callApi }) {
   const reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
   const storageKey = '8on7-memo:1';
-  const colorNames = ['深緑', 'すみれ', '木いちご', '群青', '青緑', '琥珀'];
-  // 色はこの端末の見た目の設定。付箋の保存形式や同期データに含めない。
+  const colorCount = 6;   // ミント・ラベンダー・ピンク・空色・ピーチ・黄
+  // 前の版で選んだ色の控え。読むだけで、新しくは書かない。付箋の保存形式や同期データにも含めない。
   const colorKey = (uid) => storageKey + ':color:' + uid;
+  // 色は uid から決める（どの端末でも同じ付箋は同じ色）。控えがある付箋はその色を保つ
   function colorOf(note) {
-    if (note?.uid) {
-      try {
-        const saved = localStorage.getItem(colorKey(note.uid));
-        if (saved !== null && /^[0-5]$/.test(saved)) return Number(saved);
-      } catch { /* 既定の色を使う */ }
-    }
-    return ((note?.id ?? 1) - 1) % colorNames.length;
-  }
-  function saveColor(uid, color) {
-    if (color === null) return true;
-    try { localStorage.setItem(colorKey(uid), String(color)); return true; }
-    catch { return false; }
+    const uid = note?.uid ?? '';
+    try {
+      const saved = localStorage.getItem(colorKey(uid));
+      if (saved !== null && /^[0-5]$/.test(saved)) return Number(saved);
+    } catch { /* uid の色を使う */ }
+    let hash = 0;
+    for (let i = 0; i < uid.length; i += 1) hash = (hash * 31 + uid.charCodeAt(i)) >>> 0;
+    return hash % colorCount;
   }
   // 新入口で作った付箋の由来の印（旧案の付箋とまとめない）。印の無い付箋は前の版の物
   const madeHere = 'memo';
@@ -1305,7 +1344,13 @@ function bindSetupQr({ issue, canvas, state, appUrl, getPin, callApi }) {
   function select(id) {
     world.querySelector('.is-selected')?.classList.remove('is-selected');
     selectedId = id;
-    cardFor(id)?.classList.add('is-selected');
+    const card = cardFor(id);
+    if (!card) return;
+    // is-selected は選んだ付箋の印だけ（見た目は付けない）
+    card.classList.remove('is-found');
+    void card.offsetWidth;   // 続けて同じ付箋へ飛んでも、もう一度ふくらむ
+    card.classList.add('is-selected', 'is-found');
+    card.addEventListener('animationend', () => card.classList.remove('is-found'), { once: true });
   }
 
   function renderNotes(enteringId = null) {
@@ -1452,25 +1497,13 @@ function bindSetupQr({ issue, canvas, state, appUrl, getPin, callApi }) {
     }
   }
 
-  const palette = element('palette');
-  let pickedColor = null;
-  function markColor(color) {
-    for (const swatch of palette.children) swatch.setAttribute('aria-pressed', String(Number(swatch.dataset.color) === color));
-  }
-  palette.addEventListener('click', (event) => {
-    const swatch = event.target.closest('button');
-    if (!swatch || saving || closing) return;
-    pickedColor = Number(swatch.dataset.color);
-    markColor(pickedColor);
-  });
-
   function openEditor(id = null, draft = undefined) {
     if (editor.open || closing) return;
     const note = notes.find((item) => item.id === id);
     if (id !== null && !note) return;
     stopFlight();
     lastTap = null;
-    searchPanel.hidden = true;
+    closeSearch();
     editingId = id;
     editingText = note?.text ?? null;
     editingNote = note ? { id: note.id, text: note.text, from: note.from, uid: note.uid } : null;
@@ -1489,8 +1522,6 @@ function bindSetupQr({ issue, canvas, state, appUrl, getPin, callApi }) {
     // 控えたあとの更新と見分けられるように、開いたときの本文で比べる
     if (kept && note) editingText = kept.base;
     textarea.value = kept?.text ?? note?.text ?? '';
-    pickedColor = null;
-    markColor(colorOf(note ?? { id: notes.reduce((max, item) => Math.max(max, item.id), 0) + 1 }));
     textarea.scrollTop = 0;
     textarea.scrollLeft = 0;
     editor.showModal();
@@ -1527,7 +1558,6 @@ function bindSetupQr({ issue, canvas, state, appUrl, getPin, callApi }) {
   document.addEventListener('visibilitychange', () => { if (document.hidden) keepDraft(); else void adoptDrafts(); });
   window.addEventListener('pagehide', () => keepDraft());
 
-  element('add').addEventListener('click', () => openEditor());
   element('cancel-edit').addEventListener('click', () => { if (!closing && !saving) leaveEditor(); });
   editor.addEventListener('cancel', (event) => {
     event.preventDefault();
@@ -1591,9 +1621,7 @@ function bindSetupQr({ issue, canvas, state, appUrl, getPin, callApi }) {
         notes = updated.map((note, index) => ({ ...note, uid: written[index].uid, at: written[index].at }));
         dropDraft();
         settled = true;
-        const colorSaved = saveColor(written.find((item) => item.id === id).uid, pickedColor);
-        showStorageStatus(!colorSaved ? '付箋は保存しました。色は保存できませんでした。' :
-          copy ? '競合した編集を別の付箋に保存しました' : legacyStatus());
+        showStorageStatus(copy ? '競合した編集を別の付箋に保存しました' : legacyStatus());
         return { id, added };
       });
     } catch (error) {
@@ -1630,8 +1658,7 @@ function bindSetupQr({ issue, canvas, state, appUrl, getPin, callApi }) {
       result.dataset.color = colorOf(note);
       result.textContent = note.text;
       result.addEventListener('click', () => {
-        searchPanel.hidden = true;
-        query.blur();
+        closeSearch();
         select(note.id);
         flyTo(note, Math.max(1.14, Math.min(1.6, camera.scale)));
       });
@@ -1642,21 +1669,84 @@ function bindSetupQr({ issue, canvas, state, appUrl, getPin, callApi }) {
     searchPanel.hidden = !term;
   }
 
-  query.addEventListener('focus', renderResults);
-  query.addEventListener('input', renderResults);
-  element('clear-query').addEventListener('click', () => {
+  // 検索は普段は出さない。＋の長押し（キーボードでは Shift+Enter）で開き、×・外・Esc で閉じる
+  function openSearch() {
+    if (editor.open || closing) return;
+    stopFlight();
+    lastTap = null;
+    search.hidden = false;
+    query.focus({ preventScroll: true });
+  }
+  function closeSearch() {
+    query.blur();
+    search.hidden = true;
     query.value = '';
     renderResults();
-    query.focus();
-  });
-  query.addEventListener('keydown', (event) => {
+  }
+  query.addEventListener('focus', renderResults);
+  query.addEventListener('input', renderResults);
+  element('close-search').addEventListener('click', closeSearch);
+  search.addEventListener('keydown', (event) => {
     if (event.isComposing || event.keyCode === 229) return;
     if (event.key === 'Escape') {
       event.preventDefault();
-      searchPanel.hidden = true;
+      closeSearch();
+      addButton.focus();
     }
-    if (event.key === 'Enter' && !searchPanel.hidden) results.firstElementChild?.click();
+    if (event.key === 'Enter' && event.target === query) results.firstElementChild?.click();
   });
+
+  const holdMs = 450;
+  const holdSlop = 10;
+  let press = null;
+  function dropPress() {
+    if (!press) return;
+    press.moved = true;
+    clearTimeout(press.timer);
+    addButton.classList.remove('is-held');
+  }
+  // iOS は指を離した瞬間の同期の処理でしか focus() のキーボードを出さないので、ここで待たずに開く
+  function releasePress(event) {
+    if (!press || press.done) return;
+    press.done = true;
+    clearTimeout(press.timer);
+    addButton.classList.remove('is-held');
+    press.held = event.timeStamp - press.time >= holdMs;
+    if (!press.held) return;
+    if (event.cancelable) event.preventDefault();
+    if (!press.moved) openSearch();
+  }
+  addButton.addEventListener('pointerdown', (event) => {
+    if (event.button !== 0 || !event.isPrimary) return;
+    clearTimeout(press?.timer);
+    press = { x: event.clientX, y: event.clientY, time: event.timeStamp, moved: false, held: false, done: false,
+      timer: setTimeout(() => addButton.classList.add('is-held'), holdMs) };
+  });
+  addButton.addEventListener('pointermove', (event) => {
+    if (press && !press.done && Math.hypot(event.clientX - press.x, event.clientY - press.y) >= holdSlop) dropPress();
+  });
+  // 指は pointerup のすぐあとに touchend が来る。touchend で受けて、続く click も止める
+  addButton.addEventListener('pointerup', (event) => { if (event.pointerType !== 'touch') releasePress(event); });
+  addButton.addEventListener('touchend', releasePress, { passive: false });
+  addButton.addEventListener('pointercancel', dropPress);
+  addButton.addEventListener('pointerleave', (event) => { if (event.pointerType !== 'touch') dropPress(); });
+  addButton.addEventListener('contextmenu', (event) => event.preventDefault());
+  addButton.addEventListener('click', (event) => {
+    if (event.detail !== 0 && press?.held) return;   // 長押しのあとに届く click では付箋を足さない
+    openEditor();
+  });
+  addButton.addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter' || !event.shiftKey) return;
+    event.preventDefault();
+    openSearch();
+  });
+
+  // 枠はキーボードで操作した時だけ出す。入力欄の中の字は iOS のソフトキーボードでも keydown になるので数えない
+  const page = document.documentElement;
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Tab' || !event.target.closest?.('input, textarea')) page.dataset.keys = '';
+  }, true);
+  document.addEventListener('pointerdown', () => { delete page.dataset.keys; }, true);
 
   const noteIdAt = (target) => Number(target.closest('[data-note-id]')?.dataset.noteId);
   board.addEventListener('click', (event) => {
@@ -1743,13 +1833,12 @@ function bindSetupQr({ issue, canvas, state, appUrl, getPin, callApi }) {
   board.addEventListener('pointerdown', (event) => {
     if (event.button !== 0) return;
     stopFlight();
-    searchPanel.hidden = true;
-    query.blur();
+    closeSearch();
     const position = pointerPosition(event);
     const id = noteIdAt(event.target);
     const note = notes.find((item) => item.id === id);
     const card = note ? cardFor(id) : null;
-    card?.classList.remove('is-new');
+    card?.classList.remove('is-new', 'is-found');
     card?.classList.add('is-pressed');
     pointers.set(event.pointerId, {
       ...position, start: position, slack: { x: 0, y: 0 }, id, note, card, placed: note, drag: false, dirty: false,
@@ -1928,14 +2017,17 @@ function bindSetupQr({ issue, canvas, state, appUrl, getPin, callApi }) {
 
   const viewport = window.visualViewport;
   if (viewport) {
-    const fitDialog = () => {
-      const offset = Math.max(0, board.clientHeight - viewport.height - viewport.offsetTop);
-      document.body.style.setProperty('--keyboard-offset', (offset ? offset + 12 : 0) + 'px');
-      document.body.style.setProperty('--dialog-height', Math.max(1, viewport.height - 24) + 'px');
+    // iOS はキーボードで見える高さが縮み、画面ごと上へもずれる。見えている枠の上端（offsetTop）と高さの両方を CSS へ渡す
+    const fitView = () => {
+      const { style } = document.body;
+      const keyboard = board.clientHeight - viewport.height > 120;   // Safari の帯の出入り（100px 前後）は数えない
+      style.setProperty('--view-top', Math.max(0, viewport.offsetTop) + 'px');
+      style.setProperty('--view-height', Math.max(1, viewport.height) + 'px');
+      style.setProperty('--view-low', keyboard ? '0px' : 'var(--safe-bottom)');
     };
-    viewport.addEventListener('resize', fitDialog);
-    viewport.addEventListener('scroll', fitDialog);
-    fitDialog();
+    viewport.addEventListener('resize', fitView);
+    viewport.addEventListener('scroll', fitView);
+    fitView();
   }
 
   // ---- 削除（間違えて消さない確かめ・元に戻すは 1 回） ----------------------------------
@@ -2145,6 +2237,9 @@ function bindSetupQr({ issue, canvas, state, appUrl, getPin, callApi }) {
   const newAppUrl = 'https://nanacorobi915.github.io/memo/';
   const pinKey = '8on7-memo:pin';
   const syncChip = element('sync-chip');
+  const syncNote = element('sync-note');
+  const touchDevice = window.matchMedia('(hover: none) and (pointer: coarse)');
+  const onPhone = () => touchDevice.matches;
   const reconnect = element('reconnect');
   const connectPhone = element('connect-phone');
   const syncLimitMs = 20_000;
@@ -2155,17 +2250,27 @@ function bindSetupQr({ issue, canvas, state, appUrl, getPin, callApi }) {
   let staleRev = -Infinity;
   let staleRetries = 0;
   let syncNeedsRecovery = false;
+  let syncFailures = 0;
+  const offlineNoticeMs = 180_000;
+  let offlineSince = null;   // 続けてつながらない間の、最初に失敗した時刻
+  let offline = false;       // つながらないまま 3 分を過ぎた
+  let phoneReason = '';      // 送り直しても届かない理由（スマホの 1 行）。同期できるまで出し続ける
   let receivingPair = false;
   let needsPin = false;
   let observedPin;
   const getPin = () => {
     try { return localStorage.getItem(pinKey) || ''; } catch { return ''; }
   };
+  // 順調な時は何も出さない。PC は切れた時だけ釦を出し（押し直しの途中は出したまま）、スマホは釦を出さず、合言葉が使えない・届かない理由がある・3 分以上つながらない時だけ 1 行で知らせる
   function setChip(state, text) {
-    syncChip.hidden = !apiUrl;
+    const retrying = state === 'busy' && !syncChip.hidden;
+    syncChip.hidden = !apiUrl || onPhone() || !(state === 'error' || state === 'pin' || retrying);
     syncChip.dataset.state = state;
     syncChip.disabled = receivingPair;
-    connectPhone.hidden = typeof bindSetupQr !== 'function' || receivingPair || needsPin || !getPin();
+    const note = state === 'pin' ? 'PCの付箋のQRを読み取ってください' : offline ? 'オフラインです。端末に保存しています' : phoneReason;
+    if (syncNote.textContent !== note) syncNote.textContent = note;   // 同じ文を何度も読み上げさせない
+    syncNote.hidden = !apiUrl || !onPhone() || !note;
+    connectPhone.hidden = onPhone() || typeof bindSetupQr !== 'function' || receivingPair || needsPin || !getPin();
     syncChip.textContent = text;
   }
   function showReconnect() {
@@ -2177,6 +2282,10 @@ function bindSetupQr({ issue, canvas, state, appUrl, getPin, callApi }) {
     staleRev = -Infinity;
     staleRetries = 0;
     syncNeedsRecovery = false;
+    syncFailures = 0;
+    offlineSince = null;
+    offline = false;
+    phoneReason = '';
     if (reconnect.open) reconnect.close();
     element('reconnect-error').textContent = '';
     setChip('busy', '同期中…');
@@ -2189,10 +2298,17 @@ function bindSetupQr({ issue, canvas, state, appUrl, getPin, callApi }) {
     else showReconnect();
     return pin;
   }
+  // 押し直す釦の無いスマホでは、復旧待ちでも定期の同期を止めない
+  const waitsForPress = () => syncNeedsRecovery && !onPhone();
   function scheduleSync(delay = 1_500) {
-    if (!apiUrl || receivingPair || !refreshConnection() || needsPin || syncNeedsRecovery) return;
+    if (!apiUrl || receivingPair || !refreshConnection() || needsPin || waitsForPress()) return;
     clearTimeout(syncTimer);
     syncTimer = setTimeout(() => syncNow(false), delay);
+  }
+  // 切れた同期は 5・10・20・40 秒、あとは 1 分おきに自分でつなぎ直す
+  function retrySync() {
+    scheduleSync(Math.min(60_000, 5_000 * 2 ** syncFailures));
+    syncFailures += 1;
   }
   async function callApi(fn, pin, payload) {
     const controller = new AbortController();
@@ -2260,7 +2376,7 @@ function bindSetupQr({ issue, canvas, state, appUrl, getPin, callApi }) {
   async function syncNow(manual = true) {
     if (!apiUrl || receivingPair) return;
     const pin = refreshConnection();
-    if (!pin || needsPin || (!manual && syncNeedsRecovery)) return;
+    if (!pin || needsPin || (!manual && waitsForPress())) return;
     if (syncing) {
       syncAgain = true;
       return;
@@ -2282,7 +2398,16 @@ function bindSetupQr({ issue, canvas, state, appUrl, getPin, callApi }) {
         return { notes, tombs, trash: readTrash(), uidDeletes: true,
           ...(acked && { acked: { doc: acked.doc, uids: notes.filter((note) => acked.at[note.uid] === note.at).map((note) => note.uid) } }) };
       });
-      const reply = await callApi('sync', pin, sent);
+      let reply;
+      try {
+        reply = await callApi('sync', pin, sent);
+      } catch (error) {
+        offlineSince ??= Date.now();
+        offline = Date.now() - offlineSince >= offlineNoticeMs;
+        throw error;
+      }
+      offlineSince = null;
+      offline = false;
       if (receivingPair || pin !== getPin()) {
         syncAgain = true;
         return;
@@ -2293,10 +2418,12 @@ function bindSetupQr({ issue, canvas, state, appUrl, getPin, callApi }) {
       }
       // 置き場が断った（2万字を超える付箋）。本文は端末に残し、同期済みとは出さない
       if (reply.error === 'too_long') {
-        setChip('error', '2万字を超える付箋があり同期できません');
+        phoneReason = '2万字を超える付箋があり同期できません';
+        setChip('error', phoneReason);
         return;
       }
       if (reply.error || !Array.isArray(reply.notes)) throw new Error(String(reply.error || '形式'));
+      syncFailures = 0;
       const applied = await withNotesWrite(() => {
         if (receivingPair || pin !== getPin()) return null;
         const before = readAcked();
@@ -2357,16 +2484,23 @@ function bindSetupQr({ issue, canvas, state, appUrl, getPin, callApi }) {
       if (left.length) {
         const tooLong = left.filter((entry) => entry.text.length > trashMaxChars).length;
         const full = left.length - tooLong;
+        // スマホの幅で 1 行に収まる短い文にする
+        phoneReason = !tooLong ? '置き場が満杯で端末だけに残っています'
+          : full ? '2万字超・満杯の控えが端末だけにあります' : '2万字を超える控えは端末だけに残っています';
         setChip('error', [...(tooLong ? ['2万字を超える控え' + tooLong + '件は置き場に置けず'] : []),
           ...(full ? ['控え' + full + '件は置き場が満杯で'] : [])].join('、') + '端末だけに残っています');
         return;
       }
+      phoneReason = '';
       if (syncAgain) return;
       const now = new Date();
       setChip('ok', '同期済み（' + String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0') + '）');
     } catch {
       if (pin !== getPin()) syncAgain = true;
-      else if (!receivingPair) setChip('error', '同期できません（押して再試行）');
+      else if (!receivingPair) {
+        setChip('error', '同期できません（押して再試行）');
+        retrySync();
+      }
     } finally {
       syncing = false;
       if (syncAgain) {
@@ -2452,6 +2586,7 @@ function bindSetupQr({ issue, canvas, state, appUrl, getPin, callApi }) {
     });
     document.addEventListener('visibilitychange', () => { if (!document.hidden) scheduleSync(300); });
     window.addEventListener('pageshow', (event) => { if (event.persisted) scheduleSync(300); });
+    window.addEventListener('online', () => scheduleSync(300));
     setInterval(() => { if (!document.hidden) scheduleSync(0); }, 90_000);
     if (!receivePairFromHash()) refreshConnection();
     if (typeof bindSetupQr === 'function') {
@@ -2515,16 +2650,6 @@ function bindSetupQr({ issue, canvas, state, appUrl, getPin, callApi }) {
     }
   }
 
-  for (const [color, name] of colorNames.entries()) {
-    const swatch = document.createElement('button');
-    swatch.type = 'button';
-    swatch.className = 'plate swatch';
-    swatch.dataset.color = color;
-    swatch.setAttribute('aria-label', name);
-    swatch.setAttribute('aria-pressed', 'false');
-    swatch.append(element('check-icon').content.cloneNode(true));
-    palette.append(swatch);
-  }
   restore();
   paintCamera();
   offerMigration();

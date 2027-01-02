@@ -1,5 +1,5 @@
 // 付箋メモの Service Worker。ネットが先・4 秒返らない/圏外なら控え（古い画面を出し続けない）。
-const cacheName = 'memo-pwa-5bdbcb079a';
+const cacheName = 'memo-pwa-c96ceab379';
 const shell = ['./index.html', './manifest.json', './icon-180.png', './icon-192.png', './icon-512.png'];
 const scope = self.registration.scope;
 const page = new URL('./index.html', scope).href;
